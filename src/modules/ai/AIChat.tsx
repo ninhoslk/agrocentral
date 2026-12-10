@@ -1,8 +1,9 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { Bot, Loader2, Send, Sparkles } from 'lucide-react'
+import { Bot, Loader2, RotateCcw, Send, Sparkles } from 'lucide-react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/primitives'
 import { cn } from '@/lib/cn'
-import { useAIChat, type ChatMsg } from './useAIFinance'
+import { CHAT_HOURS, useAIChat, useChatHistory, useResetChat, type ChatMsg } from './useAIFinance'
 
 /** Renderiza o texto da IA com **negrito**, listas e quebras de linha (sem HTML vindo do modelo). */
 export function AIText({ text }: { text: string }) {
@@ -22,10 +23,17 @@ export function AIText({ text }: { text: string }) {
 }
 
 export function AIChat({ suggestions, initialQuestion, compact }: { suggestions: string[]; initialQuestion?: string; compact?: boolean }) {
-  const [msgs, setMsgs] = useState<ChatMsg[]>([])
+  const history = useChatHistory()
+  const reset = useResetChat()
+  const qc = useQueryClient()
+  // mensagens desta tela ainda não recarregadas do histórico salvo
+  const [local, setLocal] = useState<ChatMsg[]>([])
+  const msgs = [...(history.data ?? []), ...local]
+  const setMsgs = setLocal
   const [input, setInput] = useState('')
   const chat = useAIChat()
   const end = useRef<HTMLDivElement>(null)
+  const box = useRef<HTMLDivElement>(null)
   const asked = useRef(false)
 
   const ask = (q: string) => {
@@ -35,17 +43,31 @@ export function AIChat({ suggestions, initialQuestion, compact }: { suggestions:
     setMsgs((m) => [...m, { role: 'user', content: question }])
     setInput('')
     chat.mutate({ question, history }, {
-      onSuccess: (r) => setMsgs((m) => [...m, { role: 'assistant', content: r.text ?? `⚠️ ${r.error ?? 'Sem resposta da IA.'}` }]),
+      onSuccess: (r) => {
+        if (r.text) {
+          // já gravado no servidor: recarrega o histórico e limpa a cópia local
+          void qc.invalidateQueries({ queryKey: ['ai-chat-history'] }).then(() => setLocal([]))
+          setMsgs((m) => [...m, { role: 'assistant', content: r.text! }])
+        } else setMsgs((m) => [...m, { role: 'assistant', content: `⚠️ ${r.error ?? 'Sem resposta da IA.'}` }])
+      },
       onError: (e) => setMsgs((m) => [...m, { role: 'assistant', content: `⚠️ ${(e as Error).message}` }]),
     })
   }
-  useEffect(() => { if (initialQuestion && !asked.current) { asked.current = true; ask(initialQuestion) } })
-  useEffect(() => { if (msgs.length) end.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }) }, [msgs.length])
+  useEffect(() => { if (initialQuestion && !asked.current && !history.isLoading) { asked.current = true; ask(initialQuestion) } })
+  // ao abrir, rola só a caixa do chat até a última mensagem (sem mover a página)
+  useEffect(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight }, [history.data?.length])
+  useEffect(() => { if (local.length) end.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }) }, [local.length])
 
   return (
     <div className="flex min-w-0 max-w-full flex-col gap-3">
       {msgs.length > 0 && (
-        <div className={cn('min-w-0 space-y-3 overflow-y-auto overflow-x-hidden pr-1', compact ? 'max-h-80' : 'max-h-[60vh]')} aria-live="polite">
+        <div className="flex items-center justify-between text-[11px] text-muted">
+          <span>Conversa das últimas {CHAT_HOURS} h</span>
+          <button type="button" onClick={() => { setLocal([]); reset() }} className="inline-flex items-center gap-1 hover:text-ink"><RotateCcw className="h-3 w-3" />Nova conversa</button>
+        </div>
+      )}
+      {msgs.length > 0 && (
+        <div ref={box} className={cn('min-w-0 space-y-3 overflow-y-auto overflow-x-hidden pr-1', compact ? 'max-h-80' : 'max-h-[60vh]')} aria-live="polite">
           {msgs.map((m, i) => (
             <div key={i} className={cn('break-words rounded-2xl px-3.5 py-2.5 [overflow-wrap:anywhere]', m.role === 'user' ? 'ml-auto max-w-[85%] bg-brand-700 text-sm text-white' : 'mr-auto max-w-[95%] border border-line bg-surface')}>
               {m.role === 'user' ? m.content : <AIText text={m.content} />}

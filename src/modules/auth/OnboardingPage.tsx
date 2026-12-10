@@ -8,7 +8,7 @@ import { toUserMessage } from '@/lib/errors'
 import { cn } from '@/lib/cn'
 import { useAuth } from '@/app/providers/AuthProvider'
 import { useOrg } from '@/app/providers/OrgProvider'
-import { Button, Checkbox, FieldWrap, Input, Select } from '@/components/ui/primitives'
+import { Button, FieldWrap, Input, Select } from '@/components/ui/primitives'
 import { UfCitySelect } from '@/components/forms/UfCitySelect'
 import { AuthShell } from './AuthPages'
 
@@ -25,7 +25,6 @@ export function OnboardingPage() {
   const [busy, setBusy] = useState(false)
   const [org, setOrg] = useState({ name: '', uf: '', city: '', crop: '' })
   const [farm, setFarm] = useState({ name: '', uf: '', city: '', total: '', productive: '', tenure: 'propria', lat: '', lon: '' })
-  const [demo, setDemo] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
 
   if (!loading && orgs.length > 0 && !creatingAnother) return <Navigate to="/" replace />
@@ -66,10 +65,6 @@ export function OnboardingPage() {
         },
       })
       if (error) throw error
-      if (demo) {
-        const { error: e2 } = await supabase.rpc('seed_demo_data', { p_org: orgId as string })
-        if (e2) toast.error(`Organização criada, mas os dados demonstrativos falharam: ${toUserMessage(e2)}`)
-      }
       setOrgId(orgId as string)
       refresh()
       await qc.invalidateQueries()
@@ -141,13 +136,6 @@ export function OnboardingPage() {
 
       {step === 2 && (
         <div className="space-y-4 text-sm">
-          <div className="rounded-xl border border-line bg-white p-4">
-            <Checkbox checked={demo} onChange={(e) => setDemo(e.target.checked)} label={<span className="font-medium">Adicionar dados demonstrativos</span>} />
-            <p className="mt-2 text-xs text-muted">
-              Cria uma fazenda fictícia completa (talhões, safras, atividades, estoque, máquinas e financeiro) para conhecer a plataforma.
-              Todos os registros recebem o selo <strong>DADO DEMONSTRATIVO</strong> e podem ser removidos em Configurações → Organização.
-            </p>
-          </div>
           <p className="text-xs text-muted">Você poderá ajustar módulos, alertas, unidades e convidar colaboradores em Configurações.</p>
         </div>
       )}
