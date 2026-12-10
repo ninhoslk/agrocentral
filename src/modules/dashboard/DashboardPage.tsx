@@ -17,6 +17,7 @@ import { cn } from '@/lib/cn'
 import { WeatherIcon } from '@/components/feedback/WeatherIcon'
 import { formatArea, formatBRL, formatDate, formatNumber, formatPct, relativeTime, toISODate } from '@/lib/format'
 import { summarize } from '@/lib/finance'
+import { FinanceAIPanel } from '@/modules/ai/FinanceAIPanel'
 import { useWeather } from '@/hooks/useWeather'
 import { useMarketData, seriesOf } from '@/hooks/useMarket'
 import { quoteState, variation } from '@/services/providers/market'
@@ -85,6 +86,7 @@ export function DashboardPage() {
           <Button variant="outline" onClick={() => void save(DEFAULT)}>Restaurar padrão</Button>
           <Button onClick={() => setEditing(false)}>Concluir</Button>
         </> : <span><Button variant="ghost" size="sm" onClick={() => setEditing(true)}>Personalizar painel</Button></span>} />
+      {moduleEnabled('finance') && can('finance') && !editing && <div className="mb-6"><FinanceAIPanel /></div>}
       {editing && <p className="mb-3 rounded-lg bg-brand-50 px-3 py-2 text-xs text-brand-900">Arraste os widgets pelo ícone ⋮⋮ para reorganizar, altere o tamanho ou remova. As preferências são salvas no seu usuário.</p>}
       {layout === null ? <div className="grid gap-4 lg:grid-cols-4">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-48 lg:col-span-2" />)}</div> : (
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>

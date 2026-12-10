@@ -1,0 +1,72 @@
+import { Link } from 'react-router-dom'
+import { AlertTriangle, CheckCircle2, Info, Sparkles, TrendingDown } from 'lucide-react'
+import { Card, Skeleton } from '@/components/ui/primitives'
+import { cn } from '@/lib/cn'
+import { formatBRL, formatDate, formatPct } from '@/lib/format'
+import { AIChat, AIText } from './AIChat'
+import { useDailyBrief, useFinanceOverview } from './useAIFinance'
+
+function Big({ label, value, hint, tone }: { label: string; value: string; hint?: string; tone?: 'ok' | 'bad' | 'brand' }) {
+  return (
+    <div className={cn('rounded-2xl border border-line bg-surface p-4', tone === 'brand' && 'border-brand-200 bg-brand-50')}>
+      <div className="text-xs font-medium text-muted">{label}</div>
+      <div className={cn('mt-1 text-2xl font-bold tracking-tight tabular-nums', tone === 'ok' && 'text-ok', tone === 'bad' && 'text-danger', tone === 'brand' && 'text-brand-800')}>{value}</div>
+      {hint && <div className="mt-0.5 text-[11px] text-muted">{hint}</div>}
+    </div>
+  )
+}
+
+const TONE = { bad: [AlertTriangle, 'text-danger'], warn: [TrendingDown, 'text-warn'], good: [CheckCircle2, 'text-ok'], info: [Info, 'text-info'] } as const
+
+/** Painel financeiro inteligente: números grandes (determinísticos) + resumo da IA + alertas + chat. */
+export function FinanceAIPanel() {
+  const ov = useFinanceOverview()
+  const configured = ov.data?.ai?.configured ?? false
+  const brief = useDailyBrief(configured)
+  if (ov.isLoading) return <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-24" />)}</div>
+  if (ov.isError || !ov.data) return <Card className="p-4 text-sm text-muted">Não foi possível carregar a análise financeira. {(ov.error as Error | null)?.message}</Card>
+  const o = ov.data.overview
+  const a = o.availability, y = o.yesterday, m = o.periods.month, b = o.budget, py = o.projections.year
+
+  return (
+    <section className="space-y-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Big label="Pode gastar hoje" value={formatBRL(a.spendable)} hint={`após ${formatBRL(a.committed)} comprometidos e reserva de ${formatBRL(a.reserve)}`} tone="brand" />
+        <Big label="Disponível em caixa" value={formatBRL(a.cash)} hint={a.missing[0] ? 'veja as premissas' : 'saldo das contas'} />
+        <Big label={`Ontem${y ? ` (${formatDate(y.date)})` : ''}`} value={formatBRL(y?.net ?? 0)} hint={y ? `recebido ${formatBRL(y.received)} · pago ${formatBRL(y.paid)}` : 'sem movimento'} tone={(y?.net ?? 0) >= 0 ? 'ok' : 'bad'} />
+        <Big label="Lucro do mês (caixa)" value={formatBRL(m.net)} hint={`margem ${m.marginPct === null ? '—' : formatPct(m.marginPct)}`} tone={m.net >= 0 ? 'ok' : 'bad'} />
+        <Big label="Faturamento do mês" value={formatBRL(m.revenue)} hint={`+ ${formatBRL(m.receivableOpen)} a receber`} />
+        <Big label="Despesas do mês" value={formatBRL(m.expense)} hint={`+ ${formatBRL(m.payableOpen)} a pagar`} />
+        <Big label="Orçamento" value={b ? (b.executionPct === null ? '—' : `${formatPct(b.executionPct)} executado`) : 'Sem orçamento'} hint={b ? `${formatBRL(b.realizedExpense)} de ${formatBRL(b.plannedExpense)}` : undefined} tone={b && b.overBudget.length ? 'bad' : undefined} />
+        <Big label="Projeção do ano" value={formatBRL(py.net)} hint={o.projections.insufficient.length ? 'dados insuficientes: estimativa fraca' : 'lucro estimado (realista)'} tone={py.net >= 0 ? 'ok' : 'bad'} />
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-[1fr_380px]">
+        <Card className="p-4">
+          <div className="mb-3 flex items-center gap-2 text-sm font-semibold"><Sparkles className="h-4 w-4 text-brand-700" />AgroCentral IA</div>
+          {configured ? (
+            brief.isLoading ? <Skeleton className="h-20" /> : brief.data?.text ? <div className="mb-4 rounded-xl bg-brand-50/60 p-3"><AIText text={brief.data.text} /></div>
+              : <p className="mb-4 text-xs text-muted">{brief.data?.error ?? (brief.error as Error | null)?.message ?? 'Resumo indisponível.'}</p>
+          ) : <p className="mb-4 rounded-xl bg-warn/10 p-3 text-xs">A IA ainda não está configurada (segredo <code>AI_API_KEY</code> da Edge Function). Os números acima já são calculados normalmente.</p>}
+          <AIChat compact suggestions={ov.data.suggestions} />
+        </Card>
+        <Card className="p-4">
+          <div className="mb-2 flex items-center justify-between text-sm font-semibold">Alertas<Link to="/agroia" className="text-xs font-normal text-brand-700 underline">abrir IA</Link></div>
+          <ul className="space-y-2.5">
+            {o.alerts.slice(0, 6).map((al, i) => {
+              const [Icon, cls] = TONE[al.tone]
+              return (
+                <li key={i} className="flex gap-2">
+                  <Icon className={cn('mt-0.5 h-4 w-4 shrink-0', cls)} />
+                  <div><div className="text-sm font-medium">{al.title}</div><div className="text-xs text-muted">{al.detail}</div><div className="text-[10px] text-muted/80">Fonte: {al.source}</div></div>
+                </li>
+              )
+            })}
+            {!o.alerts.length && <li className="text-sm text-muted">Nenhum alerta. Cadastre lançamentos no Financeiro para ativar a análise.</li>}
+          </ul>
+          {a.missing.length > 0 && <div className="mt-3 border-t border-line pt-2 text-[11px] text-muted">{a.missing.map((x) => <p key={x}>• {x}</p>)}</div>}
+        </Card>
+      </div>
+    </section>
+  )
+}

@@ -53,7 +53,7 @@ export const NAV: NavGroup[] = [
     label: 'Tecnologia',
     items: [
       { label: 'Monitoramento por satélite', to: '/satelite', icon: Radar, tag: 'fase 8' },
-      { label: 'AgroIA', to: '/agroia', icon: Bot, tag: 'consultas' },
+      { label: 'AgroCentral IA', to: '/agroia', icon: Bot, tag: 'IA' },
       { label: 'Sensores e integrações', to: '/integracoes', icon: Plug },
     ],
   },

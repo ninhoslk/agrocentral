@@ -87,3 +87,33 @@ Banco: `supabase/migrations/20261127000100_budget.sql` (tabelas `budget_lines`, 
 ### Experiência mobile
 - Barra inferior: Início · Orçamento (ou Mapa) · **+** · Marketplace/Financeiro · Menu; Mapa e Orçamento entram nos atalhos do menu.
 - Navegação MICRO/MACRO/RESUMO fixa no topo da tela no celular, totais sempre visíveis, filtros recolhíveis, tabelas viram cartões, formulários em folha inferior com total calculado ao vivo.
+
+## AgroCentral IA (inteligência financeira)
+
+A IA trabalha sobre o Financeiro e o Orçamento que já existem. Nenhum módulo ou tabela financeira foi duplicado.
+
+**Arquitetura**
+- **`public.ai_finance_facts(org, farm, today)`** (migration `20261210000100_ai_finance.sql`)
+  - Função SQL `security invoker`: as políticas RLS de quem pergunta valem, e ela exige a permissão `finance:view`.
+  - Devolve só agregados: totais diários e mensais, contas em aberto, categorias, saldo das contas e orçamento.
+- **`supabase/functions/_shared/finance-core.ts`**: cálculos determinísticos, testados em `src/lib/financeCore.test.ts`.
+  - Ontem, mês, ano, quanto posso gastar, projeções de 12 meses, cenários (conservador, realista, otimista), simulações (`spend`, `invest`) e alertas com a fonte de cada número.
+- **Edge Function `ai-finance`**: usa o JWT do usuário e só depois chama a IA para explicar os números.
+  - Ações: `overview` (sem IA), `brief` (resumo diário, com cache por dia) e `chat`.
+  - Limites: `AI_MINUTE_LIMIT` (padrão 6) e `AI_DAILY_LIMIT` (padrão 60) por usuário.
+  - Cada consulta é registrada em `public.ai_requests` (RLS: cada usuário vê o próprio histórico; o administrador vê o da organização).
+  - A IA não altera dados.
+- **Frontend**
+  - Painel do dashboard em `src/modules/ai/FinanceAIPanel.tsx`.
+  - Chat em `/agroia` (`AIChat.tsx`); a rota aceita `?q=pergunta`.
+
+**Configurar o provedor** (a chave fica só no servidor e nunca vai para o frontend):
+```
+supabase functions deploy ai-finance --project-ref ejclwvxbojtufyiacjdo
+supabase secrets set AI_PROVIDER=gemini AI_MODEL=gemini-2.5-flash AI_API_KEY=<chave> --project-ref ejclwvxbojtufyiacjdo
+```
+- **Google Gemini (recomendado)**: chave gratuita em https://aistudio.google.com/apikey.
+  - O plano gratuito do `gemini-2.5-flash` tem limites por minuto e por dia (ordem de 10 req/min e algumas centenas por dia; confira a página de limites, pois eles mudam).
+  - No plano gratuito, o Google pode usar os prompts para melhorar seus produtos. Os dados enviados são apenas agregados, sem nomes nem documentos.
+- **NVIDIA NIM / Groq / OpenRouter** (APIs compatíveis com OpenAI): defina `AI_PROVIDER=openai`, `AI_BASE_URL` (ex.: `https://integrate.api.nvidia.com/v1` ou `https://api.groq.com/openai/v1`), `AI_MODEL` e `AI_API_KEY`.
+- **Sem chave configurada**: os números, alertas e projeções continuam funcionando; só o texto da IA fica desativado.
