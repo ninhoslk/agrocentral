@@ -82,12 +82,24 @@ export async function generate(input: GenerateInput): Promise<GenerateResult> {
     throw last
   }
 
-  const r = await post(`${cfg.baseUrl}/chat/completions`, { Authorization: `Bearer ${cfg.key}` }, {
-    model: cfg.model, max_tokens: maxTokens, temperature,
-    messages: [{ role: 'system', content: input.system }, ...input.messages],
-  })
-  // modelos de raciocínio (DeepSeek-R1, Nemotron, Qwen3…) podem devolver <think>…</think> antes da resposta
-  const text = String(r?.choices?.[0]?.message?.content ?? '').replace(/<think>[\s\S]*?<\/think>/gi, '').trim()
-  if (!text) throw new AIError('O provedor de IA não retornou resposta.', 'error')
-  return { text, provider: cfg.provider, model: cfg.model }
+  // AI_FALLBACK_MODEL aceita vários modelos separados por vírgula; tentados em ordem quando o anterior
+  // está congestionado (429/5xx) ou não existe (404). Útil com modelos ":free" do OpenRouter.
+  const models = [...new Set([cfg.model, ...(env('AI_FALLBACK_MODEL') ?? '').split(',').map((x) => x.trim()).filter(Boolean)])]
+  let last: unknown
+  for (const model of models) {
+    try {
+      const r = await post(`${cfg.baseUrl}/chat/completions`, { Authorization: `Bearer ${cfg.key}`, 'X-Title': 'AgroCentral' }, {
+        model, max_tokens: Math.max(maxTokens, 1500), temperature,
+        messages: [{ role: 'system', content: input.system }, ...input.messages],
+      }, 30_000, 1)
+      // modelos de raciocínio (DeepSeek-R1, Nemotron, Qwen3…) podem devolver <think>…</think> antes da resposta
+      const text = String(r?.choices?.[0]?.message?.content ?? '').replace(/<think>[\s\S]*?<\/think>/gi, '').trim()
+      if (!text) throw new AIError('O provedor de IA não retornou resposta.', 'error', 502, 503)
+      return { text, provider: cfg.provider, model }
+    } catch (e) {
+      last = e
+      if (!(e instanceof AIError) || ![404, 429, ...TRANSIENT].includes(e.upstream)) throw e
+    }
+  }
+  throw last
 }
