@@ -60,7 +60,7 @@ export async function generate(input: GenerateInput): Promise<GenerateResult> {
     messages: [{ role: 'system', content: input.system }, ...input.messages],
   })
   // modelos de raciocínio (DeepSeek-R1, Nemotron, Qwen3…) podem devolver <think>…</think> antes da resposta
-  const text = String(r?.choices?.[0]?.message?.content ?? '').replace(/<think>[sS]*?</think>/gi, '').trim()
+  const text = String(r?.choices?.[0]?.message?.content ?? '').replace(/<think>[\s\S]*?<\/think>/gi, '').trim()
   if (!text) throw new AIError('O provedor de IA não retornou resposta.', 'error')
   return { text, provider: cfg.provider, model: cfg.model }
 }
