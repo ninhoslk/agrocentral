@@ -11,7 +11,7 @@ function Big({ label, value, hint, tone }: { label: string; value: string; hint?
     <div className={cn('min-w-0 rounded-2xl border border-line bg-surface p-3 sm:p-4', tone === 'brand' && 'border-brand-200 bg-brand-50')}>
       <div className="truncate text-[11px] font-medium text-muted sm:text-xs">{label}</div>
       <div className={cn('mt-1 break-words text-base font-bold leading-tight tracking-tight tabular-nums sm:text-2xl', tone === 'ok' && 'text-ok', tone === 'bad' && 'text-danger', tone === 'brand' && 'text-brand-800')}>{value}</div>
-      {hint && <div className="mt-0.5 line-clamp-2 break-words text-[10px] text-muted sm:text-[11px]">{hint}</div>}
+      {hint && <div className="mt-0.5 break-words text-[10px] text-muted sm:text-[11px]">{hint}</div>}
     </div>
   )
 }
@@ -30,9 +30,11 @@ export function FinanceAIPanel() {
 
   return (
     <section className="min-w-0 max-w-full space-y-4 overflow-hidden">
-      <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
-        <Big label="Pode gastar hoje" value={formatBRL(a.spendable)} hint={`após ${formatBRL(a.committed)} comprometidos e reserva de ${formatBRL(a.reserve)}`} tone="brand" />
+      <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-3 lg:grid-cols-5">
+        <Big label="Pode gastar hoje" value={formatBRL(a.spendable)} hint="livre após contas e reserva" tone="brand" />
         <Big label="Disponível em caixa" value={formatBRL(a.cash)} hint={a.missing[0] ? 'veja as premissas' : 'saldo das contas'} />
+        <Big label="Contas vencidas" value={formatBRL(o.open.payable_overdue)} hint={o.open.payable_overdue > 0 ? 'pagar o quanto antes' : 'nada vencido'} tone={o.open.payable_overdue > 0 ? 'bad' : 'ok'} />
+        <Big label="A pagar em 30 dias" value={formatBRL(o.open.payable_30)} hint={`${formatBRL(o.open.payable_7)} nos próximos 7 dias`} />
         <Big label={`Ontem${y ? ` (${formatDate(y.date)})` : ''}`} value={formatBRL(y?.net ?? 0)} hint={y ? `recebido ${formatBRL(y.received)} · pago ${formatBRL(y.paid)}` : 'sem movimento'} tone={(y?.net ?? 0) >= 0 ? 'ok' : 'bad'} />
         <Big label="Lucro do mês (caixa)" value={formatBRL(m.net)} hint={`margem ${m.marginPct === null ? '—' : formatPct(m.marginPct)}`} tone={m.net >= 0 ? 'ok' : 'bad'} />
         <Big label="Faturamento do mês" value={formatBRL(m.revenue)} hint={`+ ${formatBRL(m.receivableOpen)} a receber`} />
