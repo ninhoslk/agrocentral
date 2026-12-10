@@ -8,10 +8,10 @@ import { useDailyBrief, useFinanceOverview } from './useAIFinance'
 
 function Big({ label, value, hint, tone }: { label: string; value: string; hint?: string; tone?: 'ok' | 'bad' | 'brand' }) {
   return (
-    <div className={cn('rounded-2xl border border-line bg-surface p-4', tone === 'brand' && 'border-brand-200 bg-brand-50')}>
-      <div className="text-xs font-medium text-muted">{label}</div>
-      <div className={cn('mt-1 text-2xl font-bold tracking-tight tabular-nums', tone === 'ok' && 'text-ok', tone === 'bad' && 'text-danger', tone === 'brand' && 'text-brand-800')}>{value}</div>
-      {hint && <div className="mt-0.5 text-[11px] text-muted">{hint}</div>}
+    <div className={cn('min-w-0 rounded-2xl border border-line bg-surface p-3 sm:p-4', tone === 'brand' && 'border-brand-200 bg-brand-50')}>
+      <div className="truncate text-[11px] font-medium text-muted sm:text-xs">{label}</div>
+      <div className={cn('mt-1 break-words text-base font-bold leading-tight tracking-tight tabular-nums sm:text-2xl', tone === 'ok' && 'text-ok', tone === 'bad' && 'text-danger', tone === 'brand' && 'text-brand-800')}>{value}</div>
+      {hint && <div className="mt-0.5 line-clamp-2 break-words text-[10px] text-muted sm:text-[11px]">{hint}</div>}
     </div>
   )
 }
@@ -29,8 +29,8 @@ export function FinanceAIPanel() {
   const a = o.availability, y = o.yesterday, m = o.periods.month, b = o.budget, py = o.projections.year
 
   return (
-    <section className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <section className="min-w-0 max-w-full space-y-4 overflow-hidden">
+      <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
         <Big label="Pode gastar hoje" value={formatBRL(a.spendable)} hint={`após ${formatBRL(a.committed)} comprometidos e reserva de ${formatBRL(a.reserve)}`} tone="brand" />
         <Big label="Disponível em caixa" value={formatBRL(a.cash)} hint={a.missing[0] ? 'veja as premissas' : 'saldo das contas'} />
         <Big label={`Ontem${y ? ` (${formatDate(y.date)})` : ''}`} value={formatBRL(y?.net ?? 0)} hint={y ? `recebido ${formatBRL(y.received)} · pago ${formatBRL(y.paid)}` : 'sem movimento'} tone={(y?.net ?? 0) >= 0 ? 'ok' : 'bad'} />
@@ -41,16 +41,16 @@ export function FinanceAIPanel() {
         <Big label="Projeção do ano" value={formatBRL(py.net)} hint={o.projections.insufficient.length ? 'dados insuficientes: estimativa fraca' : 'lucro estimado (realista)'} tone={py.net >= 0 ? 'ok' : 'bad'} />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_380px]">
-        <Card className="p-4">
+      <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
+        <Card className="min-w-0 p-3 sm:p-4">
           <div className="mb-3 flex items-center gap-2 text-sm font-semibold"><Sparkles className="h-4 w-4 text-brand-700" />AgroCentral IA</div>
           {configured ? (
-            brief.isLoading ? <Skeleton className="h-20" /> : brief.data?.text ? <div className="mb-4 rounded-xl bg-brand-50/60 p-3"><AIText text={brief.data.text} /></div>
+            brief.isLoading ? <Skeleton className="h-20" /> : brief.data?.text ? <div className="mb-4 break-words rounded-xl bg-brand-50/60 p-3"><AIText text={brief.data.text} /></div>
               : <p className="mb-4 text-xs text-muted">{brief.data?.error ?? (brief.error as Error | null)?.message ?? 'Resumo indisponível.'}</p>
           ) : <p className="mb-4 rounded-xl bg-warn/10 p-3 text-xs">A IA ainda não está configurada (segredo <code>AI_API_KEY</code> da Edge Function). Os números acima já são calculados normalmente.</p>}
           <AIChat compact suggestions={ov.data.suggestions} />
         </Card>
-        <Card className="p-4">
+        <Card className="min-w-0 p-3 sm:p-4">
           <div className="mb-2 flex items-center justify-between text-sm font-semibold">Alertas<Link to="/agroia" className="text-xs font-normal text-brand-700 underline">abrir IA</Link></div>
           <ul className="space-y-2.5">
             {o.alerts.slice(0, 6).map((al, i) => {
@@ -58,7 +58,7 @@ export function FinanceAIPanel() {
               return (
                 <li key={i} className="flex gap-2">
                   <Icon className={cn('mt-0.5 h-4 w-4 shrink-0', cls)} />
-                  <div><div className="text-sm font-medium">{al.title}</div><div className="text-xs text-muted">{al.detail}</div><div className="text-[10px] text-muted/80">Fonte: {al.source}</div></div>
+                  <div className="min-w-0 flex-1 break-words"><div className="text-sm font-medium">{al.title}</div><div className="text-xs text-muted">{al.detail}</div><div className="text-[10px] text-muted/80">Fonte: {al.source}</div></div>
                 </li>
               )
             })}

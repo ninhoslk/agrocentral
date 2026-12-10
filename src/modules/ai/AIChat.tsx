@@ -43,11 +43,11 @@ export function AIChat({ suggestions, initialQuestion, compact }: { suggestions:
   useEffect(() => { if (msgs.length) end.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }) }, [msgs.length])
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex min-w-0 max-w-full flex-col gap-3">
       {msgs.length > 0 && (
-        <div className={cn('space-y-3 overflow-y-auto pr-1', compact ? 'max-h-80' : 'max-h-[60vh]')} aria-live="polite">
+        <div className={cn('min-w-0 space-y-3 overflow-y-auto overflow-x-hidden pr-1', compact ? 'max-h-80' : 'max-h-[60vh]')} aria-live="polite">
           {msgs.map((m, i) => (
-            <div key={i} className={cn('rounded-2xl px-3.5 py-2.5', m.role === 'user' ? 'ml-auto max-w-[85%] bg-brand-700 text-sm text-white' : 'mr-auto max-w-[95%] border border-line bg-surface')}>
+            <div key={i} className={cn('break-words rounded-2xl px-3.5 py-2.5 [overflow-wrap:anywhere]', m.role === 'user' ? 'ml-auto max-w-[85%] bg-brand-700 text-sm text-white' : 'mr-auto max-w-[95%] border border-line bg-surface')}>
               {m.role === 'user' ? m.content : <AIText text={m.content} />}
             </div>
           ))}
@@ -55,7 +55,7 @@ export function AIChat({ suggestions, initialQuestion, compact }: { suggestions:
           <div ref={end} />
         </div>
       )}
-      <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
+      <div className="-mx-1 flex min-w-0 max-w-full gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
         {suggestions.map((s) => (
           <button key={s} type="button" onClick={() => ask(s)} disabled={chat.isPending}
             className="shrink-0 rounded-full border border-line bg-surface px-3 py-1.5 text-xs text-ink hover:border-brand-500 hover:text-brand-800 disabled:opacity-50">
@@ -63,13 +63,13 @@ export function AIChat({ suggestions, initialQuestion, compact }: { suggestions:
           </button>
         ))}
       </div>
-      <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); ask(input) }}>
-        <div className="relative flex-1">
+      <form className="flex min-w-0 gap-2" onSubmit={(e) => { e.preventDefault(); ask(input) }}>
+        <div className="relative min-w-0 flex-1">
           <Bot className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-brand-700" />
           <input value={input} onChange={(e) => setInput(e.target.value)} maxLength={1000} placeholder="Pergunte sobre suas finanças…"
             className="h-11 w-full rounded-xl border border-line bg-surface pl-9 pr-3 text-sm outline-none focus:border-brand-500" aria-label="Pergunta para a AgroCentral IA" />
         </div>
-        <Button type="submit" disabled={!input.trim() || chat.isPending} aria-label="Enviar"><Send className="h-4 w-4" /></Button>
+        <Button type="submit" className="shrink-0" disabled={!input.trim() || chat.isPending} aria-label="Enviar"><Send className="h-4 w-4" /></Button>
       </form>
       <p className="text-[11px] text-muted">Os números são calculados pelo sistema a partir do Financeiro e do Orçamento; a IA apenas explica. Projeções são estimativas. A IA não altera lançamentos.</p>
     </div>

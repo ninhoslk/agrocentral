@@ -19,8 +19,8 @@ export function AgroIAPage() {
         badge={<Badge tone={ov.data?.ai?.configured ? 'green' : 'yellow'}>{ov.data?.ai?.configured ? 'IA ativa' : 'IA não configurada'}</Badge>}
         description="Pergunte sobre caixa, lucro, orçamento e projeções. Os números vêm do Financeiro e do Orçamento, calculados pelo sistema; a IA explica e recomenda." />
       {!can('finance') ? <Card className="p-6 text-sm text-muted">Seu papel não tem acesso ao Financeiro.</Card> : (
-        <div className="grid gap-4 lg:grid-cols-[1fr_300px]">
-          <Card className="p-4"><AIChat suggestions={ov.data?.suggestions ?? ['Quanto posso gastar hoje?', 'Como fechamos ontem?']} initialQuestion={params.get('q') ?? undefined} /></Card>
+        <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+          <Card className="min-w-0 p-3 sm:p-4"><AIChat suggestions={ov.data?.suggestions ?? ['Quanto posso gastar hoje?', 'Como fechamos ontem?']} initialQuestion={params.get('q') ?? undefined} /></Card>
           {o && (
             <Card className="h-fit space-y-3 p-4 text-sm">
               <div className="flex items-center gap-2 font-semibold"><Sparkles className="h-4 w-4 text-brand-700" />Base da análise</div>
