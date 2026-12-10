@@ -35,7 +35,11 @@ async function postOnce(url: string, headers: Record<string, string>, body: unkn
     if (res.status === 401 || res.status === 403) throw new AIError('Chave do provedor de IA inválida ou sem permissão.', 'not_configured', 503, res.status)
     if (res.status === 404) throw new AIError('Modelo de IA não encontrado: confira o segredo AI_MODEL.', 'error', 502, 404)
     if (TRANSIENT.includes(res.status)) throw new AIError('O provedor de IA está sobrecarregado no momento. Tente novamente em instantes.', 'error', 503, res.status)
-    if (!res.ok) throw new AIError(`Provedor de IA respondeu HTTP ${res.status}`, 'error', 502, res.status)
+    if (!res.ok) {
+      // motivo curto devolvido pelo provedor (sem dados do usuário), para diagnóstico
+      const detail = (await res.text().catch(() => '')).replace(/s+/g, ' ').slice(0, 200)
+      throw new AIError(`Provedor de IA respondeu HTTP ${res.status}${detail ? `: ${detail}` : ''}`, 'error', 502, res.status)
+    }
     return await res.json()
   } catch (e) {
     if (e instanceof AIError) throw e
@@ -88,17 +92,27 @@ export async function generate(input: GenerateInput): Promise<GenerateResult> {
   let last: unknown
   for (const model of models) {
     try {
-      const r = await post(`${cfg.baseUrl}/chat/completions`, { Authorization: `Bearer ${cfg.key}`, 'X-Title': 'AgroCentral' }, {
-        model, max_tokens: Math.max(maxTokens, 1500), temperature,
-        messages: [{ role: 'system', content: input.system }, ...input.messages],
+      const call = (messages: unknown[]) => post(`${cfg.baseUrl}/chat/completions`, { Authorization: `Bearer ${cfg.key}`, 'X-Title': 'AgroCentral' }, {
+        model, max_tokens: Math.max(maxTokens, 1500), temperature, messages,
       }, 30_000, 1)
+      let r
+      try {
+        r = await call([{ role: 'system', content: input.system }, ...input.messages])
+      } catch (e) {
+        // alguns modelos (ex.: Gemma) não aceitam mensagem de sistema: envia as regras junto da primeira mensagem
+        if (!(e instanceof AIError) || e.upstream !== 400) throw e
+        const [first, ...rest] = input.messages
+        r = await call([{ role: 'user', content: `${input.system}
+
+${first?.content ?? ''}` }, ...rest])
+      }
       // modelos de raciocínio (DeepSeek-R1, Nemotron, Qwen3…) podem devolver <think>…</think> antes da resposta
       const text = String(r?.choices?.[0]?.message?.content ?? '').replace(/<think>[\s\S]*?<\/think>/gi, '').trim()
       if (!text) throw new AIError('O provedor de IA não retornou resposta.', 'error', 502, 503)
       return { text, provider: cfg.provider, model }
     } catch (e) {
       last = e
-      if (!(e instanceof AIError) || ![404, 429, ...TRANSIENT].includes(e.upstream)) throw e
+      if (!(e instanceof AIError) || ![400, 404, 429, ...TRANSIENT].includes(e.upstream)) throw e
     }
   }
   throw last
