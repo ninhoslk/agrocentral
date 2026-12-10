@@ -24,7 +24,16 @@ export interface Facts {
     categories: { name: string; planned: number; realized: number }[]; crops: { name: string; planned: number }[]
   }
   budget_access: boolean
+  /** extras opcionais lidos pela Edge Function (cada um respeita o RLS do usuário) */
+  maintenance?: MaintenanceFact[]
+  loans?: LoanFact[]
+  market?: MarketFact[]
+  news?: NewsFact[]
 }
+export interface MaintenanceFact { item: string; equipment_name: string; situation: 'atrasada' | 'proxima' | 'em_dia'; remaining_hours: number | null; remaining_km: number | null; remaining_days: number | null; next_date: string | null }
+export interface LoanFact { lender: string; principal: number; open_amount: number; open_count: number; next_due: string | null; next_amount: number | null; rate_month_pct: number }
+export interface MarketFact { name: string; unit: string; value: number; change_pct: number | null; observed_at: string; source: string; status: string }
+export interface NewsFact { title: string; source: string; date: string; link: string; topic: string }
 
 export interface Options {
   /** meses de despesa média mantidos como reserva mínima (padrão 1) */
@@ -45,6 +54,7 @@ const r2 = (v: number) => Math.round(v * 100) / 100
 const pct = (a: number, b: number) => (b > 0 ? (a / b) * 100 : null)
 const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0)
 const addMonths = (ym: string, k: number) => { const [y, m] = ym.split('-').map(Number); const d = new Date(Date.UTC(y, m - 1 + k, 1)); return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}` }
+const addDays = (iso: string, k: number) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + k); return d.toISOString().slice(0, 10) }
 const daysInMonth = (ym: string) => { const [y, m] = ym.split('-').map(Number); return new Date(Date.UTC(y, m, 0)).getUTCDate() }
 
 // ---------------------------------------------------------------------------
@@ -240,6 +250,35 @@ export function budgetStatus(f: Facts) {
 }
 
 // ---------------------------------------------------------------------------
+// 5b. Manutenção, dívidas e mercado
+// ---------------------------------------------------------------------------
+const fmtN = (v: number) => Math.round(Math.abs(v)).toLocaleString('pt-BR')
+/** "faltam 50 h" / "atrasada 2.400 km" — usa a medida mais crítica do item. */
+export function maintenanceDue(m: MaintenanceFact) {
+  const parts: string[] = []
+  const late = m.situation === 'atrasada'
+  if (m.remaining_hours !== null && m.remaining_hours !== undefined) parts.push(n(m.remaining_hours) <= 0 ? `passou ${fmtN(n(m.remaining_hours))} h` : `faltam ${fmtN(n(m.remaining_hours))} h`)
+  if (m.remaining_km !== null && m.remaining_km !== undefined) parts.push(n(m.remaining_km) <= 0 ? `passou ${fmtN(n(m.remaining_km))} km` : `faltam ${fmtN(n(m.remaining_km))} km`)
+  if (m.remaining_days !== null && m.remaining_days !== undefined) parts.push(n(m.remaining_days) < 0 ? `atrasada há ${fmtN(n(m.remaining_days))} dias` : `em ${fmtN(n(m.remaining_days))} dias`)
+  return { late, text: parts.join(' · ') }
+}
+
+export function operations(f: Facts) {
+  const list = (f.maintenance ?? []).filter((m) => m.situation !== 'em_dia')
+  const order = { atrasada: 0, proxima: 1, em_dia: 2 }
+  const items = [...list].sort((a, b) => order[a.situation] - order[b.situation]).map((m) => ({ ...m, due: maintenanceDue(m).text }))
+  return { overdue: items.filter((m) => m.situation === 'atrasada').length, soon: items.filter((m) => m.situation === 'proxima').length, items: items.slice(0, 8) }
+}
+
+export function debt(f: Facts) {
+  const loans = f.loans ?? []
+  const open = loans.reduce((a, l) => a + n(l.open_amount), 0)
+  const next = loans.filter((l) => l.next_due).sort((a, b) => String(a.next_due).localeCompare(String(b.next_due)))[0] ?? null
+  return { count: loans.filter((l) => n(l.open_amount) > 0).length, open: r2(open), next: next ? { lender: next.lender, due: next.next_due, amount: r2(n(next.next_amount)) } : null,
+    loans: loans.map((l) => ({ lender: l.lender, open: r2(n(l.open_amount)), installmentsLeft: n(l.open_count), next_due: l.next_due, next_amount: r2(n(l.next_amount)), rate_month_pct: n(l.rate_month_pct) })) }
+}
+
+// ---------------------------------------------------------------------------
 // 6. Alertas e recomendações (sempre com a origem do número)
 // ---------------------------------------------------------------------------
 export interface Alert { tone: 'bad' | 'warn' | 'good' | 'info'; title: string; detail: string; source: string }
@@ -266,6 +305,11 @@ export function alerts(f: Facts, o: Options = {}): Alert[] {
   const top = [...f.categories].sort((a, b2) => n(b2.month_total) - n(a.month_total))[0]
   if (top && n(top.month_total) > 0) out.push({ tone: 'info', title: `Maior gasto do mês: ${top.name}`, detail: `${brl(n(top.month_total))}. Uma redução de 5% nessa categoria libera ${brl(n(top.month_total) * 0.05)}.`, source: 'Financeiro → despesas do mês por categoria' })
   if (n(f.open.receivable_overdue) > 0) out.push({ tone: 'warn', title: 'Recebimentos atrasados', detail: `${brl(n(f.open.receivable_overdue))} deveriam ter entrado e ainda constam como pendentes.`, source: 'Financeiro → receitas pendentes vencidas' })
+  for (const m of operations(f).items.slice(0, 3)) {
+    out.push({ tone: m.situation === 'atrasada' ? 'bad' : 'warn', title: `${m.equipment_name}: ${m.item.toLowerCase()}`, detail: `Manutenção ${m.situation === 'atrasada' ? 'atrasada' : 'próxima'} (${m.due}).`, source: 'Máquinas → plano de manutenção × horímetro/hodômetro' })
+  }
+  const d = debt(f)
+  if (d.next && d.next.due && d.next.due <= addDays(f.today, 7)) out.push({ tone: 'warn', title: 'Parcela de financiamento na semana', detail: `${brl(d.next.amount)} de ${d.next.lender} vence em ${d.next.due.split('-').reverse().join('/')}.`, source: 'Financeiro → financiamentos' })
   if (!out.some((a) => a.tone === 'bad') && f.cash.accounts && av.spendable > 0) out.push({ tone: 'good', title: 'Caixa saudável', detail: `Após compromissos e reserva, sobram ${brl(av.spendable)} livres.`, source: 'Cálculo “Quanto posso gastar”' })
   return out
 }
@@ -287,6 +331,11 @@ export function overview(f: Facts, o: Options = {}) {
     budget: budgetStatus(f),
     budgetAccess: f.budget_access,
     alerts: alerts(f, o),
+    pastMonths: f.monthly.filter((m) => m.month < f.today.slice(0, 7)).slice(-12).map((m) => ({ month: m.month, revenue: r2(n(m.rec_paid)), expense: r2(n(m.exp_paid)), net: r2(n(m.rec_paid) - n(m.exp_paid)) })),
+    operations: operations(f),
+    debt: debt(f),
+    market: (f.market ?? []).slice(0, 6),
+    news: (f.news ?? []).slice(0, 6),
     topExpenses: f.top_expenses.slice(0, 5),
     categories: f.categories.slice(0, 8),
     bestMonth: history(f).reduce<{ month: string; net: number } | null>((best, m) => {

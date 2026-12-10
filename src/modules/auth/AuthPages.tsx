@@ -10,6 +10,7 @@ import { toUserMessage } from '@/lib/errors'
 import { useAuth } from '@/app/providers/AuthProvider'
 import { Button, FieldWrap, Input } from '@/components/ui/primitives'
 import { Logo, LogoMark } from '@/app/layouts/Logo'
+import { PENDING_INVITE_KEY, ResendConfirmation, confirmRedirectUrl } from './ConfirmEmailPage'
 
 const passwordRule = z.string()
   .min(10, 'Mínimo de 10 caracteres')
@@ -100,7 +101,8 @@ export function SignupPage() {
   const form = useForm<z.infer<typeof signupSchema>>({ resolver: zodResolver(signupSchema), defaultValues: { email: params.get('email') ?? '' } })
   if (session) return <Navigate to={invite ? `/convite/${invite}` : '/'} replace />
   const onSubmit = form.handleSubmit(async (v) => {
-    const redirect = `${window.location.origin}${invite ? `/convite/${invite}` : '/onboarding'}`
+    try { if (invite) localStorage.setItem(PENDING_INVITE_KEY, invite); else localStorage.removeItem(PENDING_INVITE_KEY) } catch { /* sem armazenamento */ }
+    const redirect = confirmRedirectUrl()
     const { data, error } = await supabase.auth.signUp({
       email: v.email, password: v.password,
       options: { data: { full_name: v.full_name }, emailRedirectTo: redirect },
@@ -114,8 +116,10 @@ export function SignupPage() {
       <AuthShell title="Confirme seu e-mail" footer={<Link className="text-brand-700 underline" to="/entrar">Voltar para o login</Link>}>
         <div className="flex gap-3 rounded-xl border border-line bg-white p-4 text-sm">
           <MailCheck className="h-5 w-5 shrink-0 text-brand-700" />
-          <p>Enviamos um link de confirmação para <strong>{sent}</strong>. Abra o e-mail e clique no link para ativar sua conta.</p>
+          <p>Enviamos um link de confirmação para <strong>{sent}</strong>. Abra o e-mail e toque em <strong>Confirmar meu e-mail</strong> para ativar sua conta.</p>
         </div>
+        <p className="mt-5 mb-2 text-sm text-muted">Não chegou? Confira o spam ou peça outro:</p>
+        <ResendConfirmation initialEmail={sent} />
       </AuthShell>
     )
   }

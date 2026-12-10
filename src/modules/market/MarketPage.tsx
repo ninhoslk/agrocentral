@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Bell, Plus, RefreshCw, Star } from 'lucide-react'
@@ -18,6 +19,7 @@ import { toUserMessage } from '@/lib/errors'
 import { quoteState, syncOfficialQuotes, variation, type Quote } from '@/services/providers/market'
 
 import { useMarketData, seriesOf, type Instrument } from '@/hooks/useMarket'
+import { NewsList } from '@/modules/ai/NewsList'
 
 export function MarketPage() {
   const { orgId, can } = useCurrentOrg()
@@ -204,6 +206,11 @@ export function MarketPage() {
           { name: 'target_value', label: 'Valor-alvo', type: 'number', required: true, min: 0.000001, span: 1 },
           { name: 'region', label: 'Praça (opcional)', type: 'text', maxLength: 80, span: 3, hint: 'Vazio = qualquer praça/fonte do indicador' },
         ]} defaults={{ direction: 'acima' }} onSubmit={(v) => addRule.mutateAsync(v)} />
+      <Card className="mt-5 min-w-0">
+        <CardHeader title="Economia e geopolítica" description="Manchetes reais dos últimos 7 dias, com veículo e data. Para entender o impacto no seu custo e preço, pergunte à AgroCentral IA." />
+        <div className="p-4"><NewsList limit={12} /></div>
+        <div className="border-t border-line px-4 py-3 text-xs"><Link to="/agroia?q=O%20que%20est%C3%A1%20acontecendo%20no%20mercado%20que%20pode%20me%20afetar%3F" className="text-brand-700 underline">Perguntar à IA como isso me afeta</Link></div>
+      </Card>
     </>
   )
 }

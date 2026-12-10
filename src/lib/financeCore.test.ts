@@ -99,3 +99,30 @@ describe('AgroCentral IA — núcleo financeiro', () => {
     expect(overview(facts()).bestMonth).toEqual({ month: '2026-11', net: 60000 })
   })
 })
+
+describe('AgroCentral IA — manutenção e financiamentos', () => {
+  const extra = {
+    maintenance: [
+      { item: 'Troca de óleo', equipment_name: 'Trator JD', situation: 'proxima' as const, remaining_hours: 50, remaining_km: null, remaining_days: 118, next_date: '2027-04-07' },
+      { item: 'Revisão', equipment_name: 'Caminhão', situation: 'atrasada' as const, remaining_hours: null, remaining_km: -2400, remaining_days: null, next_date: null },
+      { item: 'Filtros', equipment_name: 'Pulverizador', situation: 'em_dia' as const, remaining_hours: 200, remaining_km: null, remaining_days: null, next_date: null },
+    ],
+    loans: [{ lender: 'Sicredi', principal: 380000, open_amount: 120000, open_count: 12, next_due: '2026-12-14', next_amount: 9800, rate_month_pct: 0.85 }],
+  }
+  it('lista primeiro o atrasado e descreve quanto falta', async () => {
+    const { operations } = await import('../../supabase/functions/_shared/finance-core.ts')
+    const ops = operations(facts(extra))
+    expect(ops.overdue).toBe(1)
+    expect(ops.soon).toBe(1)
+    expect(ops.items[0].equipment_name).toBe('Caminhão')
+    expect(ops.items[0].due).toContain('passou 2.400 km')
+    expect(ops.items[1].due).toContain('faltam 50 h')
+  })
+  it('dívida em aberto e alerta de parcela na semana', async () => {
+    const { debt } = await import('../../supabase/functions/_shared/finance-core.ts')
+    expect(debt(facts(extra)).open).toBe(120000)
+    const al = alerts(facts(extra))
+    expect(al.some((a) => a.title === 'Parcela de financiamento na semana')).toBe(true)
+    expect(al.some((a) => a.title.startsWith('Caminhão') && a.tone === 'bad')).toBe(true)
+  })
+})

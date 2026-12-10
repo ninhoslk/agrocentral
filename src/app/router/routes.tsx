@@ -7,6 +7,7 @@ import { AppLayout } from '@/app/layouts/AppLayout'
 import { EmptyState, ErrorState } from '@/components/feedback/states'
 import { Spinner } from '@/components/ui/primitives'
 import { LoginPage, SignupPage, ForgotPasswordPage, ResetPasswordPage } from '@/modules/auth/AuthPages'
+import { ConfirmEmailPage } from '@/modules/auth/ConfirmEmailPage'
 import { OnboardingPage } from '@/modules/auth/OnboardingPage'
 import { InvitePage } from '@/modules/auth/InvitePage'
 import { PrivacyPage, TermsPage } from '@/modules/legal/LegalPages'
@@ -97,6 +98,7 @@ export const router = createBrowserRouter([
   { path: '/cadastro', element: <SignupPage /> },
   { path: '/recuperar-senha', element: <ForgotPasswordPage /> },
   { path: '/redefinir-senha', element: <ResetPasswordPage /> },
+  { path: '/auth/confirmar', element: <ConfirmEmailPage /> },
   { path: '/termos', element: <TermsPage /> },
   { path: '/privacidade', element: <PrivacyPage /> },
   { path: '/anuncio/:id', element: <S><PublicListingPage /></S> },

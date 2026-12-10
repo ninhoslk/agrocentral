@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { Fuel, Pencil, Wrench } from 'lucide-react'
+import { Fuel, Gauge, Pencil, Wrench } from 'lucide-react'
 import { supabase } from '@/services/supabase/client'
 import { unwrap, useAppMutation } from '@/services/supabase/query'
 import { useCurrentOrg } from '@/app/providers/OrgProvider'
@@ -13,6 +13,7 @@ import { ResourceFormDialog, type FieldDef } from '@/components/forms/ResourceFo
 import { useLookups, toOptions } from '@/hooks/useLookups'
 import { formatBRL, formatDate, formatNumber, toISODate } from '@/lib/format'
 import { EQUIP_KINDS, EQUIP_STATUS, equipmentFields, maintenanceState } from './config'
+import { MaintenanceList, MetersDialog } from './MaintenancePlans'
 import type { Tables } from '@/types/database'
 
 type Usage = Tables<'equipment_usage'> & { employees: { full_name: string } | null; fields: { name: string } | null; activities: { title: string | null } | null }
@@ -22,8 +23,9 @@ export function EquipmentDetailPage() {
   const { id = '' } = useParams()
   const { orgId, farms, can } = useCurrentOrg()
   const lk = useLookups()
-  const [tab, setTab] = useState<'uso' | 'manutencoes'>('manutencoes')
+  const [tab, setTab] = useState<'lembretes' | 'uso' | 'manutencoes'>('lembretes')
   const [edit, setEdit] = useState(false)
+  const [meters, setMeters] = useState(false)
   const [usageOpen, setUsageOpen] = useState(false)
   const [maint, setMaint] = useState<Partial<Maint> | null>(null)
 
@@ -94,6 +96,7 @@ export function EquipmentDetailPage() {
         crumbs={[{ label: 'Gestão' }, { label: 'Máquinas', to: '/maquinas' }, { label: e.name }]}
         description={[EQUIP_KINDS.find((k) => k.value === e.kind)?.label, e.brand, e.model, e.year].filter(Boolean).join(' · ')}
         actions={<>
+          {can('equipment', 'edit') && <Button variant="outline" onClick={() => setMeters(true)}><Gauge className="h-4 w-4" />Atualizar horímetro/km</Button>}
           {can('equipment', 'create') && <Button variant="outline" onClick={() => setUsageOpen(true)}><Fuel className="h-4 w-4" />Registrar uso</Button>}
           {can('equipment', 'create') && <Button variant="outline" onClick={() => setMaint({})}><Wrench className="h-4 w-4" />Manutenção</Button>}
           {can('equipment', 'edit') && <Button variant="outline" onClick={() => setEdit(true)}><Pencil className="h-4 w-4" />Editar</Button>}
@@ -116,10 +119,12 @@ export function EquipmentDetailPage() {
           <div className="mt-3 text-xs"><Link className="text-brand-700 underline" to={`/documentos?equipamento=${id}`}>Documentos do equipamento</Link></div>
         </div>
       </Card>
-      <Tabs value={tab} onChange={setTab} className="mb-4" items={[{ value: 'manutencoes', label: 'Manutenções', count: maints.data?.length }, { value: 'uso', label: 'Uso e consumo', count: u.length }]} />
+      <Tabs value={tab} onChange={setTab} className="mb-4" items={[{ value: 'lembretes', label: 'Lembretes' }, { value: 'manutencoes', label: 'Histórico', count: maints.data?.length }, { value: 'uso', label: 'Uso e consumo', count: u.length }]} />
+      {tab === 'lembretes' && <MaintenanceList equipmentId={id} title="Lembretes de manutenção" />}
       {tab === 'uso' && <DataTable rows={u} columns={usageCols} loading={usage.isLoading} error={usage.error} exportName={`Uso ${e.name}`} />}
       {tab === 'manutencoes' && <DataTable rows={maints.data} columns={maintCols} loading={maints.isLoading} error={maints.error} exportName={`Manutenções ${e.name}`} onRowClick={(r) => can('equipment', 'edit') && setMaint(r)} />}
 
+      <MetersDialog equipment={e} open={meters} onOpenChange={setMeters} />
       <ResourceFormDialog open={edit} onOpenChange={setEdit} title="Editar equipamento" fields={equipmentFields(farms).map((f) => (f.name === 'hour_meter' ? { ...f, hint: 'Use “Registrar uso” para atualizações rotineiras' } : f))} initial={e} onSubmit={(v) => update.mutateAsync(v)} />
       <ResourceFormDialog open={usageOpen} onOpenChange={setUsageOpen} title="Registrar uso" fields={usageFields} defaults={{ usage_date: toISODate() }} onSubmit={(v) => addUsage.mutateAsync(v)}
         refine={(v) => (!v.hours && !v.hour_meter_end && !v.km && !v.fuel_liters ? 'Informe horas, horímetro, km ou combustível' : null)} />

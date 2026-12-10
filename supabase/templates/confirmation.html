@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Confirme seu e-mail — AgroCentral</title>
+</head>
+<body style="margin:0;padding:0;background:#f0f7f1;font-family:Arial,Helvetica,sans-serif;color:#1f2a22;">
+<div style="display:none;max-height:0;overflow:hidden;">Falta só um passo para ativar sua conta no AgroCentral.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f0f7f1;">
+  <tr><td align="center" style="padding:32px 16px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #dcecdf;">
+      <tr><td style="background:#14532d;padding:24px 32px;">
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+          <td style="vertical-align:middle;"><img src="{{ .SiteURL }}/icons/icon-192.png" width="40" height="40" alt="AgroCentral" style="display:block;border-radius:10px;border:0;"></td>
+          <td style="vertical-align:middle;padding-left:12px;font-size:20px;font-weight:bold;color:#ffffff;">AgroCentral</td>
+        </tr></table>
+      </td></tr>
+      <tr><td style="padding:36px 32px 8px 32px;">
+        <h1 style="margin:0 0 16px 0;font-size:24px;line-height:1.3;color:#14532d;">Confirme seu endereço de e-mail</h1>
+        <p style="margin:0 0 16px 0;font-size:16px;line-height:1.6;">Olá! Que bom ter você no AgroCentral.</p>
+        <p style="margin:0 0 28px 0;font-size:16px;line-height:1.6;">Para concluir seu cadastro e começar a organizar sua propriedade, confirme que este e-mail é seu tocando no botão abaixo.</p>
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 auto 28px auto;"><tr>
+          <td align="center" bgcolor="#215335" style="border-radius:10px;">
+            <a href="{{ .SiteURL }}/auth/confirmar?token_hash={{ .TokenHash }}&type=email" target="_blank" style="display:inline-block;padding:15px 34px;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none;border-radius:10px;">Confirmar meu e-mail</a>
+          </td>
+        </tr></table>
+        <p style="margin:0 0 8px 0;font-size:14px;line-height:1.6;color:#4b5a50;"><strong>Por que confirmar?</strong> Assim garantimos que só você acessa sua conta e que avisos importantes, como vencimentos e manutenções, chegam ao endereço certo.</p>
+        <p style="margin:0 0 24px 0;font-size:13px;line-height:1.6;color:#6b7a70;">O botão não funciona? Copie e cole este endereço no navegador:<br>
+          <a href="{{ .SiteURL }}/auth/confirmar?token_hash={{ .TokenHash }}&type=email" style="color:#215335;word-break:break-all;">{{ .SiteURL }}/auth/confirmar?token_hash={{ .TokenHash }}&amp;type=email</a></p>
+      </td></tr>
+      <tr><td style="padding:0 32px 28px 32px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f0f7f1;border-radius:10px;"><tr>
+          <td style="padding:14px 16px;font-size:13px;line-height:1.6;color:#4b5a50;">🔒 <strong>Não fez este cadastro?</strong> Pode ignorar este e-mail com segurança: nenhuma conta será ativada sem a confirmação. Nunca pedimos sua senha por e-mail.</td>
+        </tr></table>
+      </td></tr>
+      <tr><td style="border-top:1px solid #dcecdf;padding:20px 32px;font-size:12px;line-height:1.6;color:#6b7a70;text-align:center;">
+        <strong style="color:#14532d;">AgroCentral</strong> · Gestão simples para o produtor rural<br>
+        Este link é pessoal e expira em pouco tempo. Você recebeu este e-mail porque um cadastro foi feito com este endereço.
+      </td></tr>
+    </table>
+  </td></tr>
+</table>
+</body>
+</html>

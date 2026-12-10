@@ -1,9 +1,10 @@
 import { Link } from 'react-router-dom'
-import { AlertTriangle, CheckCircle2, Info, Sparkles, TrendingDown } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Info, LineChart, Sparkles, TrendingDown, Wrench } from 'lucide-react'
 import { Card, Skeleton } from '@/components/ui/primitives'
 import { cn } from '@/lib/cn'
 import { formatBRL, formatDate, formatPct } from '@/lib/format'
 import { AIChat, AIText } from './AIChat'
+import { NewsList } from './NewsList'
 import { useDailyBrief, useFinanceOverview } from './useAIFinance'
 
 function Big({ label, value, hint, tone }: { label: string; value: string; hint?: string; tone?: 'ok' | 'bad' | 'brand' }) {
@@ -27,6 +28,7 @@ export function FinanceAIPanel() {
   if (ov.isError || !ov.data) return <Card className="p-4 text-sm text-muted">Não foi possível carregar a análise financeira. {(ov.error as Error | null)?.message}</Card>
   const o = ov.data.overview
   const a = o.availability, y = o.yesterday, m = o.periods.month, b = o.budget, py = o.projections.year
+  const ops = o.operations as typeof o.operations | undefined
 
   return (
     <section className="min-w-0 max-w-full space-y-4 overflow-hidden">
@@ -41,6 +43,35 @@ export function FinanceAIPanel() {
         <Big label="Despesas do mês" value={formatBRL(m.expense)} hint={`+ ${formatBRL(m.payableOpen)} a pagar`} />
         <Big label="Orçamento" value={b ? (b.executionPct === null ? '—' : `${formatPct(b.executionPct)} executado`) : 'Sem orçamento'} hint={b ? `${formatBRL(b.realizedExpense)} de ${formatBRL(b.plannedExpense)}` : undefined} tone={b && b.overBudget.length ? 'bad' : undefined} />
         <Big label="Projeção do ano" value={formatBRL(py.net)} hint={o.projections.insufficient.length ? 'dados insuficientes: estimativa fraca' : 'lucro estimado (realista)'} tone={py.net >= 0 ? 'ok' : 'bad'} />
+      </div>
+
+      <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-3">
+        <Card className="min-w-0 p-3 sm:p-4">
+          <div className="mb-2 flex items-center justify-between text-sm font-semibold"><span className="flex items-center gap-2"><Wrench className="h-4 w-4 text-brand-700" />Máquinas</span><Link to="/maquinas" className="text-xs font-normal text-brand-700 underline">ver</Link></div>
+          {ops?.items.length ? (
+            <ul className="space-y-2">{ops.items.slice(0, 4).map((m, i) => (
+              <li key={i} className="flex items-start gap-2 text-sm">
+                <span className={cn('mt-1.5 h-2 w-2 shrink-0 rounded-full', m.situation === 'atrasada' ? 'bg-danger' : 'bg-warn')} />
+                <span className="min-w-0"><span className="block truncate font-medium">{m.equipment_name}</span><span className="block text-xs text-muted">{m.item} · {m.due}</span></span>
+              </li>
+            ))}</ul>
+          ) : <p className="text-xs text-muted">{ops ? 'Nenhuma manutenção atrasada ou próxima.' : 'Sem lembretes de manutenção.'}</p>}
+        </Card>
+        <Card className="min-w-0 p-3 sm:p-4">
+          <div className="mb-2 flex items-center justify-between text-sm font-semibold"><span className="flex items-center gap-2"><LineChart className="h-4 w-4 text-brand-700" />Mercado</span><Link to="/mercado" className="text-xs font-normal text-brand-700 underline">ver</Link></div>
+          {o.market?.length ? (
+            <ul className="space-y-1.5">{o.market.slice(0, 5).map((q) => (
+              <li key={q.name} className="flex items-baseline justify-between gap-2 text-sm">
+                <span className="min-w-0 truncate">{q.name}</span>
+                <span className="shrink-0 tabular-nums">{q.value.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}{q.change_pct !== null && <span className={cn('ml-1.5 text-xs', q.change_pct >= 0 ? 'text-ok' : 'text-danger')}>{q.change_pct >= 0 ? '▲' : '▼'}{Math.abs(q.change_pct).toLocaleString('pt-BR')}%</span>}</span>
+              </li>
+            ))}<li className="pt-1 text-[10px] text-muted">variação em ~30 dias · {o.market[0].source}</li></ul>
+          ) : <p className="text-xs text-muted">Sem cotações recentes.</p>}
+        </Card>
+        <Card className="min-w-0 p-3 sm:p-4">
+          <div className="mb-2 text-sm font-semibold">Notícias que afetam o agro</div>
+          <NewsList limit={3} compact />
+        </Card>
       </div>
 
       <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">

@@ -6,6 +6,7 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2'
 import { contextForAI, overview, type Facts, type Options, type Overview } from '../_shared/finance-core.ts'
 import { AIError, generate, providerConfig, type ChatMessage } from '../_shared/ai-provider.ts'
+import { agroNews } from '../_shared/news.ts'
 
 const DAILY_LIMIT = Number(Deno.env.get('AI_DAILY_LIMIT') ?? 60)
 const MINUTE_LIMIT = Number(Deno.env.get('AI_MINUTE_LIMIT') ?? 6)
@@ -26,6 +27,8 @@ Regras obrigatórias:
 - Use SOMENTE os números do bloco DADOS (JSON calculado pelo sistema a partir do Financeiro e do Orçamento). Nunca invente valores, datas ou lançamentos.
 - Não refaça cálculos que já estão prontos; cite-os. Contas simples (diferença, divisão por dias restantes) são permitidas e devem mostrar a conta.
 - Se faltar dado para responder, diga exatamente o que precisa ser cadastrado e onde (ex.: "Financeiro → Contas", "Orçamento → MICRO").
+- "operations" traz manutenções atrasadas ou próximas das máquinas; "debt" traz financiamentos em aberto; "market" traz cotações com variação em ~30 dias; "news" traz manchetes reais com veículo e data.
+- Sobre notícias: cite o veículo e a data. Separe o fato (o que a manchete diz) da sua análise de impacto, marcando a análise como "Análise:". Não invente detalhes que não estão na manchete.
 - Diferencie sempre: realizado (pago/recebido, caixa) × previsto (vencimentos, orçamento) × projetado (estimativa). Projeção nunca é garantia.
 - Não confunda lucro com dinheiro disponível em caixa.
 - Você não executa lançamentos nem altera dados; se pedirem, explique que o usuário deve fazê-lo no módulo correspondente.
@@ -37,8 +40,11 @@ function suggestions(ov: Overview) {
   if (ov.alerts.some((a) => a.title.includes('orçamento'))) s.push('Quais categorias ultrapassaram o orçamento?')
   if (ov.alerts.some((a) => a.title.includes('custo subiu') || a.title.startsWith('Maior gasto'))) s.push('Onde podemos reduzir custos?')
   if (ov.open.payable_overdue > 0) s.push('Quais contas estão vencidas?')
+  if (ov.operations.items.length) s.push('Quais máquinas precisam de manutenção?')
+  if (ov.debt.open > 0) s.push('Como estão meus financiamentos?')
+  s.push('O que está acontecendo no mercado que pode me afetar?')
   s.push('Qual a previsão de lucro até o final do ano?', 'Se mantivermos esse ritmo, como estaremos em 12 meses?')
-  return [...new Set(s)].slice(0, 6)
+  return [...new Set(s)].slice(0, 8)
 }
 
 Deno.serve(async (req) => {
@@ -48,7 +54,7 @@ Deno.serve(async (req) => {
   if (!auth.startsWith('Bearer ')) return json(req, { error: 'Não autenticado' }, 401)
 
   const body = await req.json().catch(() => ({}))
-  const action = ['overview', 'brief', 'chat'].includes(body.action) ? body.action as 'overview' | 'brief' | 'chat' : null
+  const action = ['overview', 'brief', 'chat', 'news'].includes(body.action) ? body.action as 'overview' | 'brief' | 'chat' | 'news' : null
   const org = typeof body.organization_id === 'string' && UUID.test(body.organization_id) ? body.organization_id : null
   const farm = typeof body.farm_id === 'string' && UUID.test(body.farm_id) ? body.farm_id : null
   if (!action || !org) return json(req, { error: 'Requisição inválida' }, 400)
@@ -65,7 +71,25 @@ Deno.serve(async (req) => {
   const today = todaySP()
   const { data: facts, error } = await db.rpc('ai_finance_facts', { p_org: org, p_farm: farm, p_today: today })
   if (error) return json(req, { error: error.code === '42501' ? 'Seu papel não tem acesso ao Financeiro.' : 'Não foi possível ler os dados financeiros.' }, error.code === '42501' ? 403 : 500)
-  const ov = overview(facts as Facts, opts)
+  // Extras: cada consulta usa o JWT do usuário; sem permissão no módulo, o RLS simplesmente devolve vazio
+  const since40 = new Date(Date.now() - 40 * 86_400_000).toISOString()
+  const [mt, ln, mq, news] = await Promise.all([
+    db.from('maintenance_plans_v').select('item, equipment_name, situation, remaining_hours, remaining_km, remaining_days, next_date').eq('organization_id', org).neq('situation', 'em_dia').limit(30),
+    db.from('loans_v').select('lender, principal, open_amount, open_count, next_due, next_amount, rate_month_pct').eq('organization_id', org).limit(30),
+    db.from('market_quotes').select('instrument_id, value, unit, source, status, observed_at, market_instruments(name)').or(`organization_id.is.null,organization_id.eq.${org}`).gte('observed_at', since40).order('observed_at', { ascending: true }).limit(2000),
+    action === 'chat' || action === 'brief' || action === 'news' ? agroNews() : Promise.resolve([]),
+  ])
+  const market = (() => {
+    const by = new Map<string, { name: string; unit: string; first: number; last: number; observed_at: string; source: string; status: string }>()
+    for (const q of (mq.data ?? []) as unknown as { instrument_id: string; value: number; unit: string; source: string; status: string; observed_at: string; market_instruments: { name: string } | null }[]) {
+      const cur = by.get(q.instrument_id)
+      if (!cur) by.set(q.instrument_id, { name: q.market_instruments?.name ?? q.instrument_id, unit: q.unit, first: Number(q.value), last: Number(q.value), observed_at: q.observed_at, source: q.source, status: q.status })
+      else Object.assign(cur, { last: Number(q.value), observed_at: q.observed_at, source: q.source, status: q.status })
+    }
+    return [...by.values()].map((x) => ({ name: x.name, unit: x.unit, value: x.last, change_pct: x.first > 0 ? Math.round(((x.last - x.first) / x.first) * 1000) / 10 : null, observed_at: x.observed_at.slice(0, 10), source: x.source, status: x.status }))
+  })()
+  const ov = overview({ ...(facts as Facts), maintenance: (mt.data ?? []) as Facts['maintenance'], loans: (ln.data ?? []) as Facts['loans'], market, news }, opts)
+  if (action === 'news') return json(req, { news, market })
   const cfg = providerConfig()
   const aiConfigured = !!cfg.key
 
@@ -102,7 +126,7 @@ Deno.serve(async (req) => {
       .map((m: ChatMessage) => ({ role: m.role, content: m.content.slice(0, 1500) }))
     messages = [...hist, { role: 'user', content: `DADOS (calculados em ${today}${farm ? ', propriedade selecionada' : ', todas as propriedades'}):\n${contextForAI(ov)}\n\nPERGUNTA: ${question}` }]
   } else {
-    messages = [{ role: 'user', content: `DADOS (calculados em ${today}):\n${contextForAI(ov)}\n\nEscreva o resumo financeiro da manhã: como fechamos ontem, quanto temos disponível e podemos gastar, como está o mês e o orçamento, a projeção do ano e as 2 ações mais importantes para hoje. Máximo de 120 palavras.` }]
+    messages = [{ role: 'user', content: `DADOS (calculados em ${today}):\n${contextForAI(ov)}\n\nEscreva o resumo da manhã do produtor, em tópicos curtos: dinheiro (disponível, pode gastar, a receber e a pagar em 30 dias), contas vencidas ou da semana, máquinas que precisam de atenção, e uma linha de mercado se houver variação relevante ou notícia importante. Termine com as 2 ações mais importantes para hoje. Máximo de 110 palavras.` }]
   }
 
   const started = Date.now()

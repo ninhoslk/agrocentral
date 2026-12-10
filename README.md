@@ -117,3 +117,33 @@ supabase secrets set AI_PROVIDER=gemini AI_MODEL=gemini-2.5-flash AI_API_KEY=<ch
   - No plano gratuito, o Google pode usar os prompts para melhorar seus produtos. Os dados enviados são apenas agregados, sem nomes nem documentos.
 - **NVIDIA NIM / Groq / OpenRouter** (APIs compatíveis com OpenAI): defina `AI_PROVIDER=openai`, `AI_BASE_URL` (ex.: `https://integrate.api.nvidia.com/v1` ou `https://api.groq.com/openai/v1`), `AI_MODEL` e `AI_API_KEY`.
 - **Sem chave configurada**: os números, alertas e projeções continuam funcionando; só o texto da IA fica desativado.
+
+## Manutenção preventiva, financiamentos, fluxo de caixa e notícias
+
+- **Lembretes de manutenção** (`maintenance_plans` e `maintenance_plans_v`): cada máquina pode ter vários itens, como troca de óleo, filtros e revisão.
+  - Cada item tem intervalo por **horas, km e/ou dias**; vale o que vencer primeiro.
+  - Um item fica "próximo" nos últimos 20% do intervalo ou nos 15 dias antes da data.
+  - **Feito** (`complete_maintenance`) grava o histórico, renova o intervalo, atualiza o horímetro e o hodômetro e, se a opção estiver marcada, lança a despesa no Financeiro ligada à máquina (`transactions.equipment_id`).
+  - Os avisos aparecem:
+    - na tela Máquinas ("Precisa de atenção");
+    - no painel inicial;
+    - nas notificações (`private.notify_maintenance_plans`, às 9h e às 17h);
+    - nas respostas da IA.
+- **Financiamentos** (`loans`, `loans_v`, `create_loan`): um formulário gera todas as parcelas (Price, SAC ou parcela única) como contas a pagar. A dívida em aberto é a soma dessas parcelas.
+- **Fluxo de caixa** (Financeiro → Fluxo de caixa): mostra 12 meses realizados e 12 meses previstos, com cenários e o menor saldo previsto, que indica a necessidade de capital de giro.
+- **Economia e geopolítica**: manchetes reais dos últimos 7 dias (RSS do Google Notícias), sempre com veículo e data, nos temas câmbio, comércio exterior, fertilizantes, combustíveis, commodities e geopolítica. A IA só interpreta e marca a interpretação como "Análise:".
+- **Dados demonstrativos**: só nas contas de teste (`*@agrocentral.test`), marcados `is_demo`. Incluem trator com troca de óleo próxima, colheitadeira com revisão programada, caminhão com revisão atrasada, utilitário com revisão nos próximos km, pulverizador com histórico, contas a pagar e a receber, e dois financiamentos.
+
+## Cadastro e confirmação de e-mail
+
+- O cadastro manda o usuário para `/auth/confirmar`, que aceita os dois formatos do Supabase:
+  - `?token_hash=…&type=email`, que funciona mesmo abrindo o e-mail em outro aparelho;
+  - `?code=…`, o fluxo PKCE.
+- A página mostra sucesso e entra na conta. Em caso de link expirado ou inválido, explica o problema e oferece **reenviar o e-mail**. Retornos que chegam em `/` são redirecionados para lá automaticamente (`src/app/authRedirect.ts`).
+- **Configuração obrigatória no Supabase** (Dashboard → Authentication):
+  1. **URL Configuration → Site URL**: o domínio de produção, por exemplo `https://SEU-DOMINIO.vercel.app`. É isso que hoje está como `localhost:3000`.
+  2. **Redirect URLs**: adicionar `https://SEU-DOMINIO/**` e `http://localhost:5173/**`.
+  3. **Email Templates → Confirm signup**:
+     - Assunto: `Confirme seu e-mail — AgroCentral`.
+     - Corpo: o conteúdo de `supabase/templates/confirmation.html`.
+  4. Para produção, configure um **SMTP próprio** (Authentication → SMTP Settings). O SMTP padrão do Supabase tem limite baixo de envios por hora.

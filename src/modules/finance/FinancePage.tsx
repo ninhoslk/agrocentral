@@ -16,6 +16,7 @@ import { DemoBadge, EmptyState } from '@/components/feedback/states'
 import { ResourceFormDialog, type FieldDef } from '@/components/forms/ResourceForm'
 import { useLookups, toOptions } from '@/hooks/useLookups'
 import { addDays, formatBRL, formatDate, formatNumber, formatPct, toISODate } from '@/lib/format'
+import { CashflowView, LoansView } from './CashflowView'
 import { byCategory, monthlyCashflow, splitInstallments, summarize } from '@/lib/finance'
 import { toUserMessage } from '@/lib/errors'
 import { ContactsTable } from './ContactsTable'
@@ -29,7 +30,7 @@ const PAYMENT = ['pix', 'boleto', 'transferencia', 'dinheiro', 'cartao', 'cheque
 interface Tx {
   id: string; kind: string; description: string; amount: number; due_date: string; paid_date: string | null; issue_date: string; status: string; situation: keyof typeof SITUATION
   category_name: string; category_id: string; farm_id: string | null; season_id: string | null; field_id: string | null; contact_id: string | null; account_id: string | null
-  cost_center_id: string | null; crop_id: string | null; budget_line_id: string | null; payment_method: string | null; document_number: string | null; installment_number: number | null; installment_count: number | null
+  cost_center_id: string | null; crop_id: string | null; budget_line_id: string | null; equipment_id?: string | null; payment_method: string | null; document_number: string | null; installment_number: number | null; installment_count: number | null
   notes: string | null; is_demo: boolean; quantity: number | null; quantity_unit: string | null
 }
 
@@ -37,7 +38,7 @@ export function FinancePage() {
   const { orgId, farmId, farms, can } = useCurrentOrg()
   const lk = useLookups()
   const [params, setParams] = useSearchParams()
-  const [tab, setTab] = useState<'resumo' | 'lancamentos' | 'pagar' | 'receber' | 'cadastros'>('resumo')
+  const [tab, setTab] = useState<'resumo' | 'fluxo' | 'lancamentos' | 'pagar' | 'receber' | 'financiamentos' | 'cadastros'>(() => { const a = new URLSearchParams(window.location.search).get('aba'); return (['fluxo', 'pagar', 'receber', 'financiamentos'].includes(a ?? '') ? a : 'resumo') as 'resumo' })
   const [edit, setEdit] = useState<Partial<Tx> & { kind?: string } | null>(null)
   const [period, setPeriod] = useState({ from: toISODate(new Date(new Date().getFullYear(), 0, 1)), to: toISODate(new Date(new Date().getFullYear(), 11, 31)) })
   const [seasonFilter, setSeasonFilter] = useState('')
@@ -108,6 +109,7 @@ export function FinancePage() {
     { name: 'crop_id', label: 'Cultura', type: 'select', options: toOptions(lk.crops.data, (c) => c.name), span: 1 },
     ...(can('budget') ? [{ name: 'budget_line_id', label: 'Linha do orçamento', type: 'select' as const, span: 2 as const, hint: 'Vincula este lançamento ao orçado (MICRO) para comparar orçado × realizado',
       options: toOptions((lk.budgetLines.data ?? []).filter((b) => b.kind === kindOf && (!farm || !b.farm_id || b.farm_id === farm)), (b) => `${b.description} — ${formatBRL(b.total_amount)}`) }] : []),
+    ...(kindOf === 'despesa' && can('equipment') ? [{ name: 'equipment_id', label: 'Máquina / veículo', type: 'select' as const, span: 1 as const, hint: 'Soma no custo da máquina', options: toOptions(lk.equipment.data, (x) => x.name) }] : []),
     { name: 'cost_center_id', label: 'Centro de custo', type: 'select', options: toOptions(lk.costCenters.data, (c) => c.name), span: 1 },
     { name: 'quantity', label: 'Quantidade', type: 'number', min: 0, span: 1, hint: 'Ex.: sacas vendidas' },
     { name: 'quantity_unit', label: 'Unidade', type: 'select', options: ['sc', 'kg', 't', '@', 'L', 'un', 'ha', 'h'].map((u) => ({ value: u, label: u })), span: 1 },
@@ -180,12 +182,15 @@ export function FinancePage() {
         </div>
       </FilterPanel>
       <Tabs value={tab} onChange={setTab} className="mb-4" items={[
-        { value: 'resumo', label: 'Resumo' }, { value: 'lancamentos', label: 'Lançamentos', count: txs.length },
+        { value: 'resumo', label: 'Resumo' }, { value: 'fluxo', label: 'Fluxo de caixa' }, { value: 'lancamentos', label: 'Lançamentos', count: txs.length },
         { value: 'pagar', label: 'Contas a pagar', count: open.data?.filter((t) => t.kind === 'despesa').length },
         { value: 'receber', label: 'Contas a receber', count: open.data?.filter((t) => t.kind === 'receita').length },
+        { value: 'financiamentos', label: 'Financiamentos' },
         { value: 'cadastros', label: 'Contas, centros e contatos' },
       ]} />
 
+      {tab === 'fluxo' && <CashflowView />}
+      {tab === 'financiamentos' && <LoansView />}
       {tab === 'resumo' && (
         <div className="space-y-5">
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
