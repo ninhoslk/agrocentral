@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { useAuth } from '@/app/providers/AuthProvider'
-import { supabase } from '@/services/supabase/client'
+import { functionsUrl, supabase } from '@/services/supabase/client'
 import { useCurrentOrg } from '@/app/providers/OrgProvider'
 import type { Overview, Options } from '../../../supabase/functions/_shared/finance-core'
 
@@ -20,6 +20,38 @@ export async function callAI(body: Record<string, unknown>): Promise<AIResponse>
     throw new Error(parsed?.error ?? 'Não foi possível consultar a AgroCentral IA.')
   }
   return data!
+}
+
+/** Chat em fluxo: onText recebe o texto acumulado enquanto a IA escreve. */
+async function streamChat(body: Record<string, unknown>, onText?: (text: string) => void): Promise<{ text?: string; error?: string }> {
+  const token = (await supabase.auth.getSession()).data.session?.access_token
+  const res = await fetch(`${functionsUrl}/ai-finance`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token ?? ''}`, apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string },
+    body: JSON.stringify({ ...body, action: 'chat', stream: true }),
+  }).catch(() => { throw new Error('Não foi possível consultar a AgroCentral IA. Confira sua conexão.') })
+  // limites e erros (e versões antigas da função) respondem em JSON comum
+  if (!res.body || !res.headers.get('content-type')?.includes('text/event-stream')) {
+    const r = await res.json().catch(() => null) as AIResponse | null
+    return { text: r?.text, error: r?.error ?? (r?.text ? undefined : 'Não foi possível consultar a AgroCentral IA.') }
+  }
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader()
+  let buf = '', text = ''
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    buf += value
+    const events = buf.split('\n\n')
+    buf = events.pop() ?? ''
+    for (const ev of events) {
+      if (!ev.startsWith('data:')) continue
+      const d = JSON.parse(ev.slice(5)) as { delta?: string; done?: boolean; text?: string; error?: string }
+      if (d.error) return { error: d.error }
+      if (d.done) return { text: d.text ?? text }
+      if (d.delta) { text += d.delta; onText?.(text) }
+    }
+  }
+  return { error: 'A resposta da IA foi interrompida. Tente novamente.' }
 }
 
 export function useFinanceOverview(options: Options = {}) {
@@ -82,8 +114,13 @@ export function useResetChat() {
 
 export function useAIChat() {
   const { orgId, farmId } = useCurrentOrg()
+  const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ question, history, options }: { question: string; history: ChatMsg[]; options?: Options }) =>
-      callAI({ action: 'chat', organization_id: orgId, farm_id: farmId, question, history, options }),
+    mutationFn: ({ question, history, onText }: { question: string; history: ChatMsg[]; onText?: (text: string) => void }) =>
+      streamChat({ organization_id: orgId, farm_id: farmId, question, history }, onText),
+    // a resposta já foi gravada no servidor: acrescenta ao histórico em tela sem nova consulta
+    onSuccess: (r, v) => {
+      if (r.text) qc.setQueriesData<ChatMsg[]>({ queryKey: ['ai-chat-history', orgId] }, (h) => [...(h ?? []), { role: 'user', content: v.question }, { role: 'assistant', content: r.text! }])
+    },
   })
 }

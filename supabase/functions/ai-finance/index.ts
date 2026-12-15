@@ -5,7 +5,7 @@
 // Ações: overview (sem IA) · brief (resumo do dia, em cache por dia) · chat (pergunta livre).
 import { createClient } from 'jsr:@supabase/supabase-js@2'
 import { contextForAI, overview, type Facts, type Options, type Overview } from '../_shared/finance-core.ts'
-import { AIError, generate, providerConfig, type ChatMessage } from '../_shared/ai-provider.ts'
+import { AIError, generate, generateStream, providerConfig, type ChatMessage } from '../_shared/ai-provider.ts'
 import { agroNews } from '../_shared/news.ts'
 
 const DAILY_LIMIT = Number(Deno.env.get('AI_DAILY_LIMIT') ?? 60)
@@ -64,21 +64,28 @@ Deno.serve(async (req) => {
   }
 
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: auth } }, auth: { persistSession: false } })
-  const { data: userData } = await db.auth.getUser()
-  const userId = userData?.user?.id
-  if (!userId) return json(req, { error: 'Sessão expirada' }, 401)
-
   const today = todaySP()
-  const { data: facts, error } = await db.rpc('ai_finance_facts', { p_org: org, p_farm: farm, p_today: today })
-  if (error) return json(req, { error: error.code === '42501' ? 'Seu papel não tem acesso ao Financeiro.' : 'Não foi possível ler os dados financeiros.' }, error.code === '42501' ? 403 : 500)
-  // Extras: cada consulta usa o JWT do usuário; sem permissão no módulo, o RLS simplesmente devolve vazio
-  const since40 = new Date(Date.now() - 40 * 86_400_000).toISOString()
-  const [mt, ln, mq, news] = await Promise.all([
+  const usesAI = action === 'chat' || action === 'brief'
+  const since = (ms: number) => new Date(Date.now() - ms).toISOString()
+  const usage = (userId: string, ms: number) => db.from('ai_requests').select('id', { count: 'exact', head: true }).eq('user_id', userId).in('kind', ['brief', 'chat']).gte('created_at', since(ms))
+  // Notícias fora do cache podem levar segundos: só espera por elas quando a pergunta é sobre mercado
+  const aboutMarket = action === 'news' || action === 'brief' || /mercad|not[ií]cia|d[óo]lar|c[âa]mbio|soja|milho|boi|caf[ée]|pre[çc]o|cota[çc]|fertiliz|adubo|diesel|combust|tarifa|export|import|guerra|geopol|econom|acontecendo|afeta/i.test(String(body.question ?? ''))
+  const newsTask = usesAI || action === 'news' ? agroNews() : Promise.resolve([])
+
+  // Tudo em paralelo: as leituras usam o JWT do usuário, então o RLS vale mesmo antes de confirmar a sessão aqui
+  const userTask = db.auth.getUser().then((r) => r.data?.user?.id ?? null)
+  const limitsTask = userTask.then((id) => id && usesAI ? Promise.all([usage(id, 86_400_000), usage(id, 60_000)]) : null)
+  const factsTask = db.rpc('ai_finance_facts', { p_org: org, p_farm: farm, p_today: today })
+  // Extras: sem permissão no módulo, o RLS simplesmente devolve vazio
+  const extrasTask = Promise.all([
     db.from('maintenance_plans_v').select('item, equipment_name, situation, remaining_hours, remaining_km, remaining_days, next_date').eq('organization_id', org).neq('situation', 'em_dia').limit(30),
     db.from('loans_v').select('lender, principal, open_amount, open_count, next_due, next_amount, rate_month_pct').eq('organization_id', org).limit(30),
-    db.from('market_quotes').select('instrument_id, value, unit, source, status, observed_at, market_instruments(name)').or(`organization_id.is.null,organization_id.eq.${org}`).gte('observed_at', since40).order('observed_at', { ascending: true }).limit(2000),
-    action === 'chat' || action === 'brief' || action === 'news' ? agroNews() : Promise.resolve([]),
+    db.from('market_quotes').select('instrument_id, value, unit, source, status, observed_at, market_instruments(name)').or(`organization_id.is.null,organization_id.eq.${org}`).gte('observed_at', since(40 * 86_400_000)).order('observed_at', { ascending: true }).limit(2000),
+    aboutMarket ? newsTask : Promise.race([newsTask, new Promise<[]>((r) => setTimeout(() => r([]), 400))]),
   ])
+  const [userId, limits, { data: facts, error }, [mt, ln, mq, news]] = await Promise.all([userTask, limitsTask, factsTask, extrasTask])
+  if (!userId) return json(req, { error: 'Sessão expirada' }, 401)
+  if (error) return json(req, { error: error.code === '42501' ? 'Seu papel não tem acesso ao Financeiro.' : 'Não foi possível ler os dados financeiros.' }, error.code === '42501' ? 403 : 500)
   const market = (() => {
     const by = new Map<string, { name: string; unit: string; first: number; last: number; observed_at: string; source: string; status: string }>()
     for (const q of (mq.data ?? []) as unknown as { instrument_id: string; value: number; unit: string; source: string; status: string; observed_at: string; market_instruments: { name: string } | null }[]) {
@@ -106,11 +113,7 @@ Deno.serve(async (req) => {
   }
 
   // Limites de uso por usuário
-  const since = (ms: number) => new Date(Date.now() - ms).toISOString()
-  const [{ count: perDay }, { count: perMin }] = await Promise.all([
-    db.from('ai_requests').select('id', { count: 'exact', head: true }).eq('user_id', userId).in('kind', ['brief', 'chat']).gte('created_at', since(86_400_000)),
-    db.from('ai_requests').select('id', { count: 'exact', head: true }).eq('user_id', userId).in('kind', ['brief', 'chat']).gte('created_at', since(60_000)),
-  ])
+  const [perDay, perMin] = (limits ?? []).map((x) => x.count)
   if ((perDay ?? 0) >= DAILY_LIMIT || (perMin ?? 0) >= MINUTE_LIMIT) {
     await log({ status: 'rate_limited', question: action === 'chat' ? String(body.question ?? '').slice(0, 2000) : null })
     return json(req, { error: (perMin ?? 0) >= MINUTE_LIMIT ? 'Muitas perguntas seguidas. Aguarde um minuto.' : `Limite diário de ${DAILY_LIMIT} consultas à IA atingido.`, overview: ov }, 429)
@@ -130,10 +133,39 @@ Deno.serve(async (req) => {
   }
 
   const started = Date.now()
+  const input = { system: SYSTEM, messages, maxTokens: action === 'brief' ? 500 : 900 }
+  const logOk = (r: { text: string; model: string }) => log({ status: 'ok', model: r.model, question, answer: r.text.slice(0, 20000), input_chars: messages.reduce((a, m) => a + m.content.length, 0), output_chars: r.text.length, duration_ms: Date.now() - started })
+
+  // Chat em fluxo (SSE): o texto vai para a tela enquanto a IA escreve
+  if (action === 'chat' && body.stream === true) {
+    const enc = new TextEncoder()
+    let open = true
+    const stream = new ReadableStream<Uint8Array>({
+      start(ctrl) {
+        const send = (o: unknown) => { if (open) try { ctrl.enqueue(enc.encode(`data: ${JSON.stringify(o)}\n\n`)) } catch { open = false } }
+        const work = (async () => {
+          try {
+            const r = await generateStream(input, (delta) => send({ delta }))
+            await logOk(r)
+            send({ done: true, text: r.text })
+          } catch (e) {
+            const err = e instanceof AIError ? e : new AIError('Erro inesperado na IA.', 'error')
+            await log({ status: err.status, question, error: err.message.slice(0, 1000), duration_ms: Date.now() - started })
+            send({ error: err.message })
+          }
+          if (open) try { ctrl.close() } catch { /* já fechado */ }
+        })()
+        // se a pessoa sair da tela, a resposta ainda termina e fica no histórico
+        ;(globalThis as unknown as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime?.waitUntil(work)
+      },
+      cancel() { open = false },
+    })
+    return new Response(stream, { headers: { ...cors(req), 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache' } })
+  }
+
   try {
-    const r = await generate({ system: SYSTEM, messages, maxTokens: action === 'brief' ? 500 : 900 })
-    const inputChars = messages.reduce((a, m) => a + m.content.length, 0)
-    await log({ status: 'ok', question, answer: r.text.slice(0, 20000), input_chars: inputChars, output_chars: r.text.length, duration_ms: Date.now() - started })
+    const r = await generate(input)
+    await logOk(r)
     return json(req, { text: r.text, cached: false, generated_at: new Date().toISOString(), overview: ov, suggestions: suggestions(ov) })
   } catch (e) {
     const err = e instanceof AIError ? e : new AIError('Erro inesperado na IA.', 'error')

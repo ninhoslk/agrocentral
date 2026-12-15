@@ -110,10 +110,11 @@ A IA trabalha sobre o Financeiro e o Orçamento que já existem. Nenhum módulo 
 **Configurar o provedor** (a chave fica só no servidor e nunca vai para o frontend):
 ```
 supabase functions deploy ai-finance --project-ref ejclwvxbojtufyiacjdo
-supabase secrets set AI_PROVIDER=gemini AI_MODEL=gemini-2.5-flash AI_API_KEY=<chave> --project-ref ejclwvxbojtufyiacjdo
+supabase secrets set AI_PROVIDER=gemini AI_MODEL=gemini-3.1-flash-lite AI_FALLBACK_MODEL=gemini-3.5-flash-lite AI_API_KEY=<chave> --project-ref ejclwvxbojtufyiacjdo
 ```
 - **Google Gemini (recomendado)**: chave gratuita em https://aistudio.google.com/apikey.
-  - O plano gratuito do `gemini-2.5-flash` tem limites por minuto e por dia (ordem de 10 req/min e algumas centenas por dia; confira a página de limites, pois eles mudam).
+  - O plano gratuito tem limites por minuto e por dia, por projeto e por modelo; veja os seus em https://aistudio.google.com/rate-limit. Se o modelo principal atingir o limite ou demorar, o reserva assume.
+  - O chat responde em fluxo (SSE, `stream: true`): o texto aparece enquanto a IA escreve.
   - No plano gratuito, o Google pode usar os prompts para melhorar seus produtos. Os dados enviados são apenas agregados, sem nomes nem documentos.
 - **NVIDIA NIM / Groq / OpenRouter** (APIs compatíveis com OpenAI): defina `AI_PROVIDER=openai`, `AI_BASE_URL` (ex.: `https://integrate.api.nvidia.com/v1` ou `https://api.groq.com/openai/v1`), `AI_MODEL` e `AI_API_KEY`.
 - **Sem chave configurada**: os números, alertas e projeções continuam funcionando; só o texto da IA fica desativado.

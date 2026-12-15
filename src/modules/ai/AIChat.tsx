@@ -1,6 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { Bot, Loader2, RotateCcw, Send, Sparkles } from 'lucide-react'
-import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/primitives'
 import { cn } from '@/lib/cn'
 import { CHAT_HOURS, useAIChat, useChatHistory, useResetChat, type ChatMsg } from './useAIFinance'
@@ -25,11 +24,12 @@ export function AIText({ text }: { text: string }) {
 export function AIChat({ suggestions, initialQuestion, compact }: { suggestions: string[]; initialQuestion?: string; compact?: boolean }) {
   const history = useChatHistory()
   const reset = useResetChat()
-  const qc = useQueryClient()
   // mensagens desta tela ainda não recarregadas do histórico salvo
   const [local, setLocal] = useState<ChatMsg[]>([])
   const msgs = [...(history.data ?? []), ...local]
   const setMsgs = setLocal
+  // resposta sendo escrita agora
+  const [live, setLive] = useState('')
   const [input, setInput] = useState('')
   const chat = useAIChat()
   const end = useRef<HTMLDivElement>(null)
@@ -42,13 +42,13 @@ export function AIChat({ suggestions, initialQuestion, compact }: { suggestions:
     const history = msgs.slice(-6)
     setMsgs((m) => [...m, { role: 'user', content: question }])
     setInput('')
-    chat.mutate({ question, history }, {
+    setLive('')
+    chat.mutate({ question, history, onText: setLive }, {
+      onSettled: () => setLive(''),
       onSuccess: (r) => {
-        if (r.text) {
-          // já gravado no servidor: recarrega o histórico e limpa a cópia local
-          void qc.invalidateQueries({ queryKey: ['ai-chat-history'] }).then(() => setLocal([]))
-          setMsgs((m) => [...m, { role: 'assistant', content: r.text! }])
-        } else setMsgs((m) => [...m, { role: 'assistant', content: `⚠️ ${r.error ?? 'Sem resposta da IA.'}` }])
+        // useAIChat já acrescentou pergunta e resposta ao histórico
+        if (r.text) setLocal([])
+        else setMsgs((m) => [...m, { role: 'assistant', content: `⚠️ ${r.error ?? 'Sem resposta da IA.'}` }])
       },
       onError: (e) => setMsgs((m) => [...m, { role: 'assistant', content: `⚠️ ${(e as Error).message}` }]),
     })
@@ -56,6 +56,7 @@ export function AIChat({ suggestions, initialQuestion, compact }: { suggestions:
   useEffect(() => { if (initialQuestion && !asked.current && !history.isLoading) { asked.current = true; ask(initialQuestion) } })
   // ao abrir, rola só a caixa do chat até a última mensagem (sem mover a página)
   useEffect(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight }, [history.data?.length])
+  useEffect(() => { if (live && box.current) box.current.scrollTop = box.current.scrollHeight }, [live])
   useEffect(() => { if (local.length) end.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }) }, [local.length])
 
   return (
@@ -73,7 +74,13 @@ export function AIChat({ suggestions, initialQuestion, compact }: { suggestions:
               {m.role === 'user' ? m.content : <AIText text={m.content} />}
             </div>
           ))}
-          {chat.isPending && <div className="flex items-center gap-2 text-sm text-muted"><Loader2 className="h-4 w-4 animate-spin" />Analisando seus números…</div>}
+          {live && (
+            <div className="mr-auto max-w-[95%] break-words rounded-2xl border border-line bg-surface px-3.5 py-2.5 [overflow-wrap:anywhere]">
+              {/* fecha um negrito ainda incompleto para não mostrar asteriscos */}
+              <AIText text={live.split('**').length % 2 ? live : `${live}**`} />
+            </div>
+          )}
+          {chat.isPending && !live && <div className="flex items-center gap-2 text-sm text-muted"><Loader2 className="h-4 w-4 animate-spin" />Analisando seus números…</div>}
           <div ref={end} />
         </div>
       )}

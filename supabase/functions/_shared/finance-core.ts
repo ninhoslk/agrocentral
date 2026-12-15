@@ -348,7 +348,7 @@ export type Overview = ReturnType<typeof overview>
 
 /** Texto compacto de contexto para a IA: apenas números agregados e já calculados. */
 export function contextForAI(ov: Overview) {
-  const strip = { ...ov, projections: { ...ov.projections, months: ov.projections.months.map((m) => ({ month: m.month, revenue: m.revenue, expense: m.expense, net: m.net, cash: m.cumulativeCash })) },
+  const strip = { ...ov, news: ov.news.map(({ link: _link, ...x }) => ({ ...x, date: x.date.slice(0, 10) })), projections: { ...ov.projections, months: ov.projections.months.map((m) => ({ month: m.month, revenue: m.revenue, expense: m.expense, net: m.net, cash: m.cumulativeCash })) },
     yesterday: ov.yesterday ? { ...ov.yesterday, last14: undefined } : null }
   return JSON.stringify(strip)
 }
