@@ -6,9 +6,9 @@ const dv = (t: string) => { const r = m11(t); return r < 2 ? 0 : 11 - r }
 export const cnpj = (base12: string) => { const a = base12 + dv(base12); return a + dv(a) }
 export const accessKey = (o: { cnpj: string; number: number; model?: string; month?: string }) => { const b = `35${o.month ?? '2612'}${o.cnpj}${o.model ?? '55'}001${String(o.number).padStart(9, '0')}112345678`; return b + dv(b) }
 export const SUPPLIER = cnpj('112223330001'), FARM = cnpj('998887770001')
-export function boletoLine(cents: number, due: string) {
+export function boletoLine(cents: number, due: string, free = '1234567890123456789012345') {
   const f = Math.round((Date.parse(due) - Date.UTC(2025, 1, 22)) / 86_400_000) + 1000
-  const free = '1234567890123456789012345', x = `0019${String(f).padStart(4, '0')}${String(cents).padStart(10, '0')}${free}`
+  const x = `0019${String(f).padStart(4, '0')}${String(cents).padStart(10, '0')}${free}`
   let r = 11 - m11(x); if (r === 0 || r >= 10) r = 1
   return barcodeToLine(`0019${r}${x.slice(4)}`)!
 }

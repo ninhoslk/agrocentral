@@ -14,14 +14,14 @@ export async function unwrap<P extends PromiseLike<{ data: unknown; error: unkno
 /** Mutação com toast de erro padronizado e invalidação de chaves. */
 export function useAppMutation<TVars, TRes = unknown>(
   fn: (vars: TVars) => Promise<TRes>,
-  opts: { invalidate?: QueryKey[]; success?: string | ((r: TRes) => string); onSuccess?: (r: TRes, v: TVars) => void; silentError?: boolean } = {},
+  opts: { invalidate?: QueryKey[]; success?: string | ((r: TRes, v: TVars) => string); onSuccess?: (r: TRes, v: TVars) => void; silentError?: boolean } = {},
 ) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: fn,
     onSuccess: (r, v) => {
       opts.invalidate?.forEach((k) => qc.invalidateQueries({ queryKey: k }))
-      if (opts.success) toast.success(typeof opts.success === 'function' ? opts.success(r) : opts.success)
+      if (opts.success) toast.success(typeof opts.success === 'function' ? opts.success(r, v) : opts.success)
       opts.onSuccess?.(r, v)
     },
     onError: (e) => {

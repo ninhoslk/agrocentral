@@ -26,13 +26,13 @@ function danfe(n: number, withText = true) {
 
 test('XML: confere, evita duplicar, cria contas a pagar e dá entrada no estoque', async ({ page }) => {
   await login(page, A)
-  const xml = nfeXml({ number: num, issuer: SUP })
+  const xml = nfeXml({ number: num, issuer: SUP }).replace('UREIA GRANULADA 45-00-00', `UREIA ${T}`)
   await pick(page, [file('nota.xml', xml)])
   const dlg = page.getByRole('dialog')
   await expect(dlg.getByLabel(/^Número/)).toHaveValue(String(num))
   await expect(dlg.getByLabel(/^Valor total/)).toHaveValue('30.300,00')
   await expect(dlg.getByLabel('Vencimento 2')).toHaveValue('2027-02-10')
-  await expect(dlg.getByText('UREIA GRANULADA 45-00-00')).toBeVisible()
+  await expect(dlg.getByText(`UREIA ${T}`)).toBeVisible()
   await expect(dlg.getByLabel('Categoria').locator('option:checked')).toHaveText(/Fertilizantes/)
   await page.screenshot({ path: 'test-results/fiscal-conferir.png' })
   await dlg.getByLabel('Fazenda').selectOption({ index: 1 })
@@ -42,7 +42,7 @@ test('XML: confere, evita duplicar, cria contas a pagar e dá entrada no estoque
   await expect(page.getByText('Vence 10/01/2027')).toBeVisible(); await expect(page.getByText('Vence 10/02/2027')).toBeVisible()
 
   await page.getByRole('button', { name: 'Informar boleto ou Pix' }).first().click()
-  await dlg.getByLabel(/^Cole a linha/).fill(formatLine(boletoLine(1515000, '2027-01-10')))
+  await dlg.getByLabel(/^Cole a linha/).fill(formatLine(boletoLine(1515000, '2027-01-10', T.padStart(25, '7'))))
   await expect(dlg.getByText('Boleto de R$ 15.150,00, vence 10/01/2027')).toBeVisible()
   await dlg.getByRole('button', { name: 'Salvar cobrança' }).click(); await expect(dlg).toBeHidden()
 
