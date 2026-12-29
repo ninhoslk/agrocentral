@@ -1,6 +1,6 @@
 import {
   Banknote, Bell, PiggyBank, BookOpen, Bot, Boxes, Calculator, CloudSun, FileText, Heart, LayoutDashboard, LineChart,
-  ListChecks, Map, MapPinned, MessagesSquare, Plug, Radar, ScrollText, Settings, Shield, ShoppingCart, Sprout, Store, Tractor, Users, Grid3x3, Tag,
+  ListChecks, Map, MapPinned, MessagesSquare, Plug, Radar, ScrollText, Settings, Shield, ShoppingCart, ReceiptText, Sprout, Store, Tractor, Users, Grid3x3, Tag,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
@@ -42,6 +42,7 @@ export const NAV: NavGroup[] = [
     items: [
       { label: 'Financeiro', to: '/financeiro', icon: Banknote, module: 'finance' },
       { label: 'Compras', to: '/compras', icon: ShoppingCart, module: 'purchases' },
+      { label: 'Fiscal', to: '/fiscal', icon: ReceiptText, module: 'fiscal' },
       { label: 'Orçamento', to: '/orcamento', icon: PiggyBank, module: 'budget' },
       { label: 'Estoque', to: '/estoque', icon: Boxes, module: 'inventory' },
       { label: 'Máquinas e equipamentos', to: '/maquinas', icon: Tractor, module: 'equipment' },

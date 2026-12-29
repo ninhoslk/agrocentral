@@ -31,3 +31,10 @@ export async function openDocument(id: string, download = false) {
     if (win) { win.opener = null; win.location.href = s.data.signedUrl } else window.location.assign(s.data.signedUrl)
   } catch (e) { win?.close(); throw e }
 }
+
+/** Desfaz um envio cujo registro principal não pôde ser salvo. */
+export async function discardDocument(id: string) {
+  const { data } = await supabase.from('documents').select('storage_path').eq('id', id).maybeSingle()
+  await supabase.from('documents').delete().eq('id', id)
+  if (data) await supabase.storage.from('documents').remove([data.storage_path])
+}

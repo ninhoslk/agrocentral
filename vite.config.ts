@@ -2,11 +2,28 @@
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import { fileURLToPath, URL } from 'node:url'
+import { copyFileSync, existsSync, mkdirSync } from 'node:fs'
+
+/** Leitura de fotos e PDFs escaneados roda no aparelho: os arquivos do leitor são servidos pelo próprio site, nunca por terceiros. */
+function ocrFiles(): Plugin {
+  const files = {
+    'worker.min.js': 'tesseract.js/dist/worker.min.js', 'por.traineddata.gz': '@tesseract.js-data/por/4.0.0_best_int/por.traineddata.gz',
+    ...Object.fromEntries(['', '-simd', '-relaxedsimd'].map((v) => [`tesseract-core${v}-lstm.wasm.js`, `tesseract.js-core/tesseract-core${v}-lstm.wasm.js`])),
+  }
+  return {
+    name: 'ocr-files',
+    buildStart() {
+      mkdirSync('public/ocr', { recursive: true })
+      for (const [to, from] of Object.entries(files)) if (!existsSync(`public/ocr/${to}`)) copyFileSync(`node_modules/${from}`, `public/ocr/${to}`)
+    },
+  }
+}
 
 export default defineConfig({
   plugins: [
+    ocrFiles(),
     react(),
     tailwindcss(),
     VitePWA({

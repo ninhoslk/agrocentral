@@ -32,3 +32,16 @@ export function useAppMutation<TVars, TRes = unknown>(
     },
   })
 }
+
+/** Busca todas as páginas de uma consulta (a API devolve no máximo 1.000 linhas por vez). A consulta precisa ter ordenação estável. */
+export async function fetchAll<T>(page: (from: number, to: number) => PromiseLike<{ data: unknown; error: unknown }>, max = 20_000): Promise<T[]> {
+  const out: T[] = []
+  for (let from = 0; from < max; from += 1000) {
+    const { data, error } = await page(from, from + 999)
+    if (error) throw error
+    const rows = (data ?? []) as T[]
+    out.push(...rows)
+    if (rows.length < 1000) break
+  }
+  return out
+}

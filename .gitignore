@@ -35,3 +35,6 @@ graphify-out
 .vercel
 .env*
 supabase/.temp/
+
+# copiado de node_modules na compilação
+public/ocr

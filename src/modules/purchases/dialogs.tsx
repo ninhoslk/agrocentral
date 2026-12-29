@@ -7,7 +7,7 @@ import { useCurrentOrg } from '@/app/providers/OrgProvider'
 import { Dialog } from '@/components/ui/overlay'
 import { Badge, Button, Checkbox, FieldWrap, Input, Select, Textarea } from '@/components/ui/primitives'
 import { useLookups } from '@/hooks/useLookups'
-import { numInput, parseNum, round2 } from '@/lib/number'
+import { moneyInput, numInput, parseNum, round2 } from '@/lib/number'
 import { addDays, formatBRL, formatNumber, toISODate } from '@/lib/format'
 import { splitInstallments } from '@/lib/finance'
 import { PAYMENT_METHODS } from './config'
@@ -170,7 +170,7 @@ export function ReceiveDialog({ order, onClose }: { order: Order; onClose: () =>
 export function PayablesDialog({ order, onClose }: { order: Order; onClose: () => void }) {
   const [rows, setRows] = useState(() => {
     const first = new Date(`${order.first_due_date ?? toISODate(addDays(new Date(), 30))}T12:00:00`)
-    return splitInstallments(Number(order.total), order.installments).map((a, i) => ({ amount: numInput(a), due_date: toISODate(new Date(first.getFullYear(), first.getMonth() + i, Math.min(first.getDate(), 28 + (i === 0 ? 3 : 0)))) }))
+    return splitInstallments(Number(order.total), order.installments).map((a, i) => ({ amount: moneyInput(a), due_date: toISODate(new Date(first.getFullYear(), first.getMonth() + i, Math.min(first.getDate(), 28 + (i === 0 ? 3 : 0)))) }))
   })
   const sum = round2(rows.reduce((s, r) => s + (parseNum(r.amount) ?? 0), 0)), ok = Math.abs(sum - Number(order.total)) < 0.01
   const m = useAppMutation(async () => unwrap(supabase.rpc('purchase_create_payables', { p_order: order.id, p_dues: rows.map((r) => ({ amount: parseNum(r.amount), due_date: r.due_date })) as never })), { invalidate: [...INVAL, ['transactions'], ['payment-review']], success: (n) => `${n as number} conta(s) a pagar criada(s)`, onSuccess: onClose })
