@@ -29,6 +29,9 @@ export const equipmentFields = (farms: { id: string; name: string }[]): FieldDef
   { name: 'maintenance_interval_days', label: 'ou a cada', type: 'number', min: 1, suffix: 'dias', span: 1 },
   { name: 'acquisition_date', label: 'Data de aquisição', type: 'date', span: 1 },
   { name: 'acquisition_value', label: 'Valor de aquisição', type: 'money', min: 0, span: 1 },
+  { name: 'residual_value', label: 'Valor de revenda no fim', type: 'money', min: 0, span: 1, hint: 'Para calcular o desgaste' },
+  { name: 'useful_life_hours', label: 'Vida útil', type: 'number', min: 1, suffix: 'h', span: 1 },
+  { name: 'useful_life_years', label: 'ou vida útil', type: 'number', min: 1, suffix: 'anos', span: 1 },
   { name: 'notes', label: 'Observações', type: 'textarea', maxLength: 2000, span: 3 },
 ]
 

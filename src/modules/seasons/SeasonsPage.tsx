@@ -14,6 +14,8 @@ import { ResourceFormDialog, type FieldDef } from '@/components/forms/ResourceFo
 import { formatArea, formatBRL, formatDate, formatNumber } from '@/lib/format'
 import { useLookups } from '@/hooks/useLookups'
 import { SEASON_STATUS } from './config'
+import { ContractsView } from './ContractsView'
+import { useSeasonResults, yieldLabel, type SeasonResult } from './results'
 
 export interface SeasonSummary {
   id: string; name: string; cycle: string | null; status: string; start_date: string; end_date: string | null; is_demo: boolean
@@ -41,7 +43,7 @@ export function SeasonsPage() {
   const navigate = useNavigate()
   const { crops, employees } = useLookups()
   const [open, setOpen] = useState(false)
-  const [tab, setTab] = useState<'ativas' | 'todas' | 'comparativo'>('ativas')
+  const [tab, setTab] = useState<'ativas' | 'todas' | 'comparativo' | 'contratos'>(() => (new URLSearchParams(location.search).get('aba') === 'contratos' ? 'contratos' : 'ativas'))
 
   const q = useQuery({
     queryKey: ['seasons', orgId, farmId],
@@ -67,11 +69,10 @@ export function SeasonsPage() {
 
   return (
     <>
-      <PageHeader title="Safras e culturas" crumbs={[{ label: 'Minha fazenda' }, { label: 'Safras' }]}
-        description="Planeje safras, vincule talhões, acompanhe desenvolvimento, colheita e resultados."
+      <PageHeader title="Safras"
         actions={can('seasons', 'create') && farms.length > 0 ? <Button onClick={() => setOpen(true)}><Plus className="h-4 w-4" />Nova safra</Button> : undefined} />
-      <Tabs value={tab} onChange={setTab} className="mb-4" items={[{ value: 'ativas', label: 'Ativas' }, { value: 'todas', label: 'Todas' }, { value: 'comparativo', label: 'Comparativo' }]} />
-      {tab === 'comparativo' ? <SeasonComparison seasons={q.data ?? []} /> : (
+      <Tabs value={tab} onChange={setTab} className="mb-4" items={[{ value: 'ativas', label: 'Ativas' }, { value: 'todas', label: 'Todas' }, { value: 'comparativo', label: 'Comparar' }, ...(can('finance') ? [{ value: 'contratos' as const, label: 'Contratos de venda' }] : [])]} />
+      {tab === 'contratos' ? <ContractsView /> : tab === 'comparativo' ? <SeasonComparison /> : (
         <DataTable rows={rows} columns={cols} loading={q.isLoading} error={q.error} onRetry={() => q.refetch()} onRowClick={(r) => navigate(`/safras/${r.id}`)} exportName="Safras"
           empty={<EmptyState icon={<Sprout className="h-6 w-6" />} title="Nenhuma safra" description="Crie uma safra e vincule os talhões para acompanhar o ciclo produtivo."
             action={can('seasons', 'create') && farms.length ? <Button onClick={() => setOpen(true)}><Plus className="h-4 w-4" />Nova safra</Button> : undefined} />} />
@@ -85,56 +86,34 @@ export function SeasonsPage() {
   )
 }
 
-function SeasonComparison({ seasons }: { seasons: SeasonSummary[] }) {
-  const { orgId } = useCurrentOrg()
-  const ids = seasons.map((s) => s.id)
-  const data = useQuery({
-    queryKey: ['season-compare', orgId, ids.join(',')],
-    enabled: ids.length > 0,
-    queryFn: async () => {
-      const [acts, txs, harvests] = await Promise.all([
-        unwrap(supabase.from('activities').select('season_id, labor_cost, other_cost, inputs_cost').in('season_id', ids).neq('status', 'cancelada')),
-        unwrap(supabase.from('transactions').select('season_id, kind, amount, status').in('season_id', ids)).catch(() => [] as { season_id: string | null; kind: string; amount: number; status: string }[]),
-        unwrap(supabase.from('harvest_records').select('season_id, quantity_kg').in('season_id', ids)),
-      ])
-      return seasons.map((s) => {
-        const area = s.season_fields.reduce((a, x) => a + Number(x.planted_area_ha ?? 0), 0)
-        const opCost = acts.filter((a) => a.season_id === s.id).reduce((a, x) => a + Number(x.labor_cost) + Number(x.other_cost) + Number(x.inputs_cost), 0)
-        const exp = txs.filter((t) => t.season_id === s.id && t.kind === 'despesa' && t.status !== 'cancelado').reduce((a, x) => a + Number(x.amount), 0)
-        const rev = txs.filter((t) => t.season_id === s.id && t.kind === 'receita' && t.status !== 'cancelado').reduce((a, x) => a + Number(x.amount), 0)
-        const kg = harvests.filter((h) => h.season_id === s.id).reduce((a, x) => a + Number(x.quantity_kg ?? 0), 0)
-        const sk = s.crops?.sack_weight_kg ? Number(s.crops.sack_weight_kg) : null
-        const sacks = sk ? kg / sk : null
-        const cost = opCost + exp
-        return { id: s.id, name: s.name, crop: s.crops?.name ?? '', area, cost, revenue: rev, margin: rev - cost, costHa: area ? cost / area : null, yieldHa: sacks && area ? sacks / area : null, costSack: sacks ? cost / sacks : null }
-      })
-    },
-  })
-  type R = NonNullable<typeof data.data>[number]
+function SeasonComparison() {
+  const data = useSeasonResults()
+  type R = SeasonResult
   const cols: Column<R>[] = [
-    { key: 'name', header: 'Safra', primary: true, value: (r) => r.name, cell: (r) => <span className="font-medium">{r.name}</span> },
-    { key: 'crop', header: 'Cultura', value: (r) => r.crop, cell: (r) => r.crop },
-    { key: 'area', header: 'Área', align: 'right', value: (r) => r.area, cell: (r) => formatArea(r.area) },
-    { key: 'cost', header: 'Custo', align: 'right', sortable: true, value: (r) => r.cost, cell: (r) => formatBRL(r.cost) },
-    { key: 'costha', header: 'Custo/ha', align: 'right', sortable: true, value: (r) => r.costHa, cell: (r) => formatBRL(r.costHa) },
-    { key: 'yield', header: 'Produtividade', align: 'right', sortable: true, value: (r) => r.yieldHa, cell: (r) => (r.yieldHa ? `${formatNumber(r.yieldHa, 1)} sc/ha` : '—') },
-    { key: 'costsack', header: 'Custo/saca', align: 'right', value: (r) => r.costSack, cell: (r) => formatBRL(r.costSack) },
-    { key: 'rev', header: 'Receita', align: 'right', value: (r) => r.revenue, cell: (r) => formatBRL(r.revenue) },
-    { key: 'margin', header: 'Margem', align: 'right', sortable: true, value: (r) => r.margin, cell: (r) => <span className={r.margin < 0 ? 'text-danger' : 'text-ok'}>{formatBRL(r.margin)}</span> },
+    { key: 'name', header: 'Safra', primary: true, value: (r) => r.season_name, cell: (r) => <span className="font-medium">{r.season_name}</span> },
+    { key: 'crop', header: 'Cultura', value: (r) => r.crop_name, cell: (r) => r.crop_name },
+    { key: 'area', header: 'Área', align: 'right', value: (r) => Number(r.area_ha ?? 0), cell: (r) => formatArea(r.area_ha) },
+    { key: 'yield', header: 'Produtividade', align: 'right', sortable: true, value: (r) => Number(r.yield_per_ha ?? 0), cell: (r) => yieldLabel(r) },
+    { key: 'cost', header: 'Custo', align: 'right', sortable: true, value: (r) => Number(r.total_cost), cell: (r) => formatBRL(r.total_cost) },
+    { key: 'budget', header: 'Orçado', align: 'right', value: (r) => Number(r.budget_cost ?? 0), cell: (r) => (r.budget_cost !== null ? <span className={Number(r.total_cost) > Number(r.budget_cost) ? 'text-danger' : ''}>{formatBRL(r.budget_cost)}</span> : 'Sem orçamento') },
+    { key: 'costha', header: 'Custo por ha', align: 'right', sortable: true, value: (r) => Number(r.cost_per_ha ?? 0), cell: (r) => formatBRL(r.cost_per_ha) },
+    { key: 'costsack', header: 'Custo por saca', align: 'right', value: (r) => Number(r.cost_per_sack ?? 0), cell: (r) => formatBRL(r.cost_per_sack) },
+    { key: 'rev', header: 'Receita', align: 'right', value: (r) => Number(r.revenue), cell: (r) => formatBRL(r.revenue) },
+    { key: 'margin', header: 'Resultado', align: 'right', sortable: true, value: (r) => Number(r.result), cell: (r) => <span className={Number(r.result) < 0 ? 'text-danger' : 'text-ok'}>{formatBRL(r.result)}</span> },
   ]
   return (
     <div className="space-y-4">
       <Card>
-        <CardHeader title="Custo × receita por safra" description="Custos de atividades e despesas vinculadas; receitas lançadas na safra." />
+        <CardHeader title="Custo e receita por safra" />
         <div className="h-72 p-4">
           <ResponsiveContainer>
             <BarChart data={data.data ?? []}>
               <CartesianGrid strokeDasharray="3 3" vertical={false} />
-              <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+              <XAxis dataKey="season_name" tick={{ fontSize: 11 }} />
               <YAxis tick={{ fontSize: 11 }} tickFormatter={(v) => `${formatNumber(v / 1000, 0)} mil`} width={70} />
               <Tooltip formatter={(v) => formatBRL(Number(v))} />
               <Legend />
-              <Bar dataKey="cost" name="Custo" fill="#b42318" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="total_cost" name="Custo" fill="#b42318" radius={[4, 4, 0, 0]} />
               <Bar dataKey="revenue" name="Receita" fill="#2a6840" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>

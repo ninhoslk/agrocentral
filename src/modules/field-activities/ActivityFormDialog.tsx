@@ -13,6 +13,7 @@ import { Dialog } from '@/components/ui/overlay'
 import { Button, Input, Select } from '@/components/ui/primitives'
 import { toUserMessage } from '@/lib/errors'
 import { formatBRL, formatNumber } from '@/lib/format'
+import { parseNum } from '@/lib/number'
 
 export const ACTIVITY_STATUS = [
   { value: 'planejada', label: 'Planejada' }, { value: 'em_andamento', label: 'Em andamento' },
@@ -26,7 +27,7 @@ export function ActivityFormDialog({ open, onOpenChange, defaults }: { open: boo
   const lk = useLookups()
   const qc = useQueryClient()
   const [inputs, setInputs] = useState<InputRow[]>([])
-  const [usage, setUsage] = useState({ hours: '', fuel_liters: '', fuel_cost: '' })
+  const [usage, setUsage] = useState({ hours: '', fuel_liters: '', fuel_cost: '', fuel_item_id: '' })
 
   const base = useMemo(() => {
     const now = new Date()
@@ -68,11 +69,11 @@ export function ActivityFormDialog({ open, onOpenChange, defaults }: { open: boo
   const fields = staticFields(farm, field)
 
   useEffect(() => {
-    if (open) { form.reset(toFormValues(schemaFields, base)); setInputs([]); setUsage({ hours: '', fuel_liters: '', fuel_cost: '' }) }
+    if (open) { form.reset(toFormValues(schemaFields, base)); setInputs([]); setUsage({ hours: '', fuel_liters: '', fuel_cost: '', fuel_item_id: '' }) }
   }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const itemsById = new Map((lk.items.data ?? []).map((i) => [i.id, i]))
-  const parse = (s: string) => (s.trim() === '' ? null : Number(s.replace(/\./g, '').replace(',', '.')))
+  const parse = parseNum, fuels = (lk.items.data ?? []).filter((i) => i.category === 'combustivel' && i.unit === 'L')
   const areaNum = typeof area === 'string' ? parse(area) : Number(area) || null
   const estInputCost = inputs.reduce((s, r) => s + (parse(r.quantity) ?? 0) * Number(itemsById.get(r.item_id)?.average_cost ?? 0), 0)
   const inputsAllowed = status === 'em_andamento' || status === 'concluida'
@@ -91,11 +92,11 @@ export function ActivityFormDialog({ open, onOpenChange, defaults }: { open: boo
     const { error } = await supabase.rpc('register_activity', {
       p_activity: { ...v, organization_id: orgId },
       p_inputs: rows.map((r) => ({ item_id: r.item_id, quantity: parse(r.quantity), dose_per_ha: parse(r.dose_per_ha) })),
-      p_usage: v.equipment_id ? { hours: parse(usage.hours), fuel_liters: parse(usage.fuel_liters), fuel_cost: parse(usage.fuel_cost) } : undefined,
+      p_usage: v.equipment_id ? { hours: parse(usage.hours), fuel_liters: parse(usage.fuel_liters), fuel_cost: usage.fuel_item_id ? null : parse(usage.fuel_cost), fuel_item_id: usage.fuel_item_id || null } : undefined,
     })
     if (error) { toast.error(toUserMessage(error)); return }
     toast.success('Atividade registrada')
-    ;['activities', 'lk-items', 'inventory', 'field-activities', 'season-acts', 'dashboard', 'equipment'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }))
+    ;['activities', 'lk-items', 'inventory', 'field-activities', 'season-acts', 'dashboard', 'equipment', 'season-results'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }))
     onOpenChange(false)
   })
 
@@ -112,9 +113,10 @@ export function ActivityFormDialog({ open, onOpenChange, defaults }: { open: boo
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <label className="text-sm">Horas trabalhadas<Input inputMode="decimal" value={usage.hours} onChange={(e) => setUsage({ ...usage, hours: e.target.value })} className="mt-1" /></label>
               <label className="text-sm">Combustível (L)<Input inputMode="decimal" value={usage.fuel_liters} onChange={(e) => setUsage({ ...usage, fuel_liters: e.target.value })} className="mt-1" /></label>
-              <label className="text-sm">Custo do combustível (R$)<Input inputMode="decimal" value={usage.fuel_cost} onChange={(e) => setUsage({ ...usage, fuel_cost: e.target.value })} className="mt-1" /></label>
+              {fuels.length > 0 && <label className="text-sm">Combustível veio de<Select value={usage.fuel_item_id} onChange={(e) => setUsage({ ...usage, fuel_item_id: e.target.value })} className="mt-1"><option value="">Posto ou outro</option>{fuels.map((f) => <option key={f.id} value={f.id}>{f.name} ({formatNumber(f.current_quantity)} L)</option>)}</Select></label>}
+              {!usage.fuel_item_id && <label className="text-sm">Custo do combustível (R$)<Input inputMode="decimal" value={usage.fuel_cost} onChange={(e) => setUsage({ ...usage, fuel_cost: e.target.value })} className="mt-1" /></label>}
             </div>
-            <p className="mt-2 text-xs text-muted">Atualiza o horímetro do equipamento e o histórico de uso.</p>
+            <p className="mt-2 text-xs text-muted">Atualiza o horímetro. Combustível do estoque dá baixa sozinho e entra no custo da safra.</p>
           </fieldset>
         )}
 

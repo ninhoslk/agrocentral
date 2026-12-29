@@ -5,16 +5,17 @@ import { Pencil, PiggyBank, Plus, Trash2, Wheat } from 'lucide-react'
 import { supabase } from '@/services/supabase/client'
 import { unwrap, useAppMutation } from '@/services/supabase/query'
 import { useCurrentOrg } from '@/app/providers/OrgProvider'
-import { KeyValue, PageHeader, StatCard } from '@/components/ui/layout'
-import { Badge, Button, Card, CardHeader, Tabs } from '@/components/ui/primitives'
+import { PageHeader, StatCard } from '@/components/ui/layout'
+import { Badge, Button, Tabs } from '@/components/ui/primitives'
 import { Dropdown, useConfirm } from '@/components/ui/overlay'
 import { DataStateBadge, EmptyState, ErrorState, LoadingRows } from '@/components/feedback/states'
 import { DataTable, type Column } from '@/components/tables/DataTable'
 import { ResourceFormDialog, type FieldDef } from '@/components/forms/ResourceForm'
-import { formatArea, formatBRL, formatDate, formatDateTime, formatNumber } from '@/lib/format'
+import { formatArea, formatBRL, formatDate, formatDateTime, formatNumber, toISODate } from '@/lib/format'
 import { useLookups, toOptions } from '@/hooks/useLookups'
 import { DESTINATIONS, HARVEST_UNITS, SEASON_STATUS, SEASON_TRANSITIONS } from './config'
 import { seasonFormFields } from './SeasonsPage'
+import { harvestLabel, sacks, SeasonResultView, useSeasonResults, yieldLabel } from './results'
 
 type Tab = 'talhoes' | 'colheitas' | 'atividades' | 'resultado'
 
@@ -33,9 +34,9 @@ export function SeasonDetailPage() {
   const sfs = useQuery({ queryKey: ['season-fields', id], queryFn: () => unwrap(supabase.from('season_fields').select('*, fields(name, area_ha, manual_area_ha), varieties(name)').eq('season_id', id).order('created_at')) })
   const harvests = useQuery({ queryKey: ['season-harvests', id], queryFn: () => unwrap(supabase.from('harvest_records').select('*, fields(name)').eq('season_id', id).order('harvest_date', { ascending: false })) })
   const acts = useQuery({ queryKey: ['season-acts', id], queryFn: () => unwrap(supabase.from('activities').select('id, title, status, started_at, labor_cost, other_cost, inputs_cost, activity_types(name), fields(name)').eq('season_id', id).order('started_at', { ascending: false })) })
-  const txs = useQuery({ queryKey: ['season-txs', id], enabled: can('finance'), queryFn: () => unwrap(supabase.from('transactions').select('kind, amount, status').eq('season_id', id)) })
+  const result = useSeasonResults(id).data?.[0]
 
-  const inval = [['season', id], ['seasons'], ['season-fields', id], ['season-harvests', id], ['dashboard'], ['lk-seasons'], ['lk-season-fields'], ['current-crops']]
+  const inval = [['season', id], ['seasons'], ['season-fields', id], ['season-harvests', id], ['dashboard'], ['lk-seasons'], ['lk-season-fields'], ['current-crops'], ['season-results'], ['inventory'], ['lk-items']]
   const update = useAppMutation(async (v: Record<string, unknown>) => unwrap(supabase.from('seasons').update(v as never).eq('id', id)), { invalidate: inval })
   const upsertSf = useAppMutation(async (v: Record<string, unknown>) => {
     if (v.id) return unwrap(supabase.from('season_fields').update(v as never).eq('id', v.id as string))
@@ -49,12 +50,7 @@ export function SeasonDetailPage() {
   const s = season.data
   const crop = s?.crops as { id: string; name: string; yield_unit: string; sack_weight_kg: number | null } | undefined
   const area = (sfs.data ?? []).reduce((a, x) => a + Number(x.planted_area_ha ?? 0), 0)
-  const kg = (harvests.data ?? []).reduce((a, x) => a + Number(x.quantity_kg ?? 0), 0)
   const sk = crop?.sack_weight_kg ? Number(crop.sack_weight_kg) : null
-  const sacks = sk ? kg / sk : null
-  const opCost = (acts.data ?? []).filter((a) => a.status !== 'cancelada').reduce((a, x) => a + Number(x.labor_cost) + Number(x.other_cost) + Number(x.inputs_cost), 0)
-  const expenses = (txs.data ?? []).filter((t) => t.kind === 'despesa' && t.status !== 'cancelado').reduce((a, x) => a + Number(x.amount), 0)
-  const revenue = (txs.data ?? []).filter((t) => t.kind === 'receita' && t.status !== 'cancelado').reduce((a, x) => a + Number(x.amount), 0)
   const expectedProd = (sfs.data ?? []).reduce((a, x) => a + Number(x.planted_area_ha ?? 0) * Number(x.expected_yield_per_ha ?? s?.expected_yield_per_ha ?? 0), 0)
 
   const linkedIds = useMemo(() => new Set((sfs.data ?? []).map((x) => x.field_id)), [sfs.data])
@@ -85,6 +81,10 @@ export function SeasonDetailPage() {
     { name: 'moisture_pct', label: 'Umidade', type: 'number', min: 0, max: 100, suffix: '%', span: 1 },
     { name: 'impurity_pct', label: 'Impureza', type: 'number', min: 0, max: 100, suffix: '%', span: 1 },
     { name: 'losses_kg', label: 'Perdas', type: 'number', min: 0, suffix: 'kg', span: 1 },
+    { name: 'employee_id', label: 'Responsável', type: 'select', options: toOptions(lk.employees.data, (x) => x.full_name), span: 2 },
+    { name: 'ticket', label: 'Romaneio ou ticket', type: 'text', maxLength: 60, span: 1 },
+    { name: 'to_stock', label: 'Guardar no estoque (silo ou armazém)', type: 'checkbox', span: 3 },
+    { name: 'location_id', label: 'Onde foi guardado', type: 'select', options: toOptions((lk.locations.data ?? []).filter((l) => !l.farm_id || l.farm_id === s.farm_id), (l) => l.name), span: 2, showIf: (v) => !!v.to_stock },
     { name: 'destination', label: 'Destino', type: 'select', options: DESTINATIONS, span: 1 },
     { name: 'quality', label: 'Qualidade / classificação', type: 'text', maxLength: 80, span: 3 },
     { name: 'notes', label: 'Observações', type: 'textarea', maxLength: 1000, span: 3 },
@@ -112,8 +112,9 @@ export function SeasonDetailPage() {
     { key: 'qty', header: 'Quantidade', align: 'right', value: (r) => Number(r.quantity), cell: (r) => `${formatNumber(r.quantity)} ${r.unit}` },
     { key: 'kg', header: 'Peso', align: 'right', value: (r) => Number(r.quantity_kg ?? 0), cell: (r) => (r.quantity_kg ? `${formatNumber(Number(r.quantity_kg) / 1000, 2)} t` : '—') },
     { key: 'moist', header: 'Umidade', align: 'right', value: (r) => r.moisture_pct, cell: (r) => (r.moisture_pct ? `${formatNumber(r.moisture_pct, 1)}%` : '—') },
-    { key: 'dest', header: 'Destino', value: (r) => r.destination, cell: (r) => DESTINATIONS.find((d) => d.value === r.destination)?.label ?? '—' },
-    { key: 'act', header: '', align: 'right', cell: (r) => can('seasons', 'delete') ? <Button variant="ghost" size="icon" aria-label="Remover" onClick={async () => { if (await confirm('Remover registro de colheita?', undefined, 'Remover')) removeHarvest.mutate(r.id) }}><Trash2 className="h-4 w-4" /></Button> : null },
+    { key: 'dest', header: 'Destino', value: (r) => r.destination, cell: (r) => <span className="flex flex-wrap gap-1">{DESTINATIONS.find((d) => d.value === r.destination)?.label}{r.stock_movement_id && <Badge tone="green">No estoque</Badge>}</span> },
+    { key: 'tk', header: 'Romaneio', hidden: true, value: (r) => r.ticket, cell: (r) => r.ticket ?? '' },
+    { key: 'act', header: '', align: 'right', cell: (r) => can('seasons', 'delete') ? <Button variant="ghost" size="icon" aria-label="Remover" onClick={async () => { if (await confirm('Remover registro de colheita?', r.stock_movement_id ? 'A quantidade também sai do estoque.' : undefined, 'Remover')) removeHarvest.mutate(r.id) }}><Trash2 className="h-4 w-4" /></Button> : null },
   ]
   type A = NonNullable<typeof acts.data>[number]
   const aCols: Column<A>[] = [
@@ -127,7 +128,7 @@ export function SeasonDetailPage() {
   return (
     <>
       <PageHeader title={s.name} badge={<><Badge tone={st.tone}>{st.label}</Badge>{s.is_demo && <DataStateBadge state="demo" />}</>}
-        crumbs={[{ label: 'Minha fazenda' }, { label: 'Safras', to: '/safras' }, { label: s.name }]}
+        crumbs={[{ label: 'Safras', to: '/safras' }, { label: s.name }]}
         description={`${crop?.name} · ${(s.farms as { name: string } | null)?.name} · ${formatDate(s.start_date)} – ${formatDate(s.end_date)}`}
         actions={<>
           {moduleEnabled('budget') && can('budget') && <Link to={`/orcamento?safra=${s.id}&aba=resumo`}><Button variant="secondary"><PiggyBank className="h-4 w-4" />Orçamento da safra</Button></Link>}
@@ -142,10 +143,9 @@ export function SeasonDetailPage() {
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-5">
         <StatCard label="Área plantada" value={formatArea(area)} hint={`${sfs.data?.length ?? 0} talhão(ões)`} />
         <StatCard label="Produção estimada" value={expectedProd ? `${formatNumber(expectedProd, 0)} ${crop?.yield_unit}` : '—'} />
-        <StatCard label="Produção realizada" value={sacks !== null ? `${formatNumber(sacks, 0)} sc` : kg ? `${formatNumber(kg / 1000, 1)} t` : '—'}
-          hint={expectedProd && sacks ? `${formatNumber((sacks / expectedProd) * 100, 0)}% do estimado` : undefined} />
-        <StatCard label="Produtividade" value={sacks && area ? `${formatNumber(sacks / area, 1)} sc/ha` : '—'} hint={s.expected_yield_per_ha ? `Meta: ${formatNumber(s.expected_yield_per_ha, 1)}` : undefined} />
-        <StatCard label="Custo apurado" value={formatBRL(opCost + expenses)} hint={area ? `${formatBRL((opCost + expenses) / area)}/ha` : undefined} />
+        <StatCard label="Colhido" value={result ? harvestLabel(result) : '…'} hint={expectedProd && result && sacks(result) ? `${formatNumber((sacks(result)! / expectedProd) * 100, 0)}% do estimado` : undefined} />
+        <StatCard label="Produtividade" value={result ? yieldLabel(result) : '…'} hint={s.expected_yield_per_ha ? `Meta: ${formatNumber(s.expected_yield_per_ha, 1)}` : undefined} />
+        <StatCard label="Custo até agora" value={result ? formatBRL(result.total_cost) : '…'} hint={result?.cost_per_ha ? `${formatBRL(result.cost_per_ha)} por ha` : undefined} />
       </div>
 
       <Tabs value={tab} onChange={setTab} className="mb-4" items={[
@@ -160,31 +160,14 @@ export function SeasonDetailPage() {
         empty={<EmptyState title="Nenhuma colheita registrada" description={sfs.data?.length ? 'Registre a produção colhida por talhão.' : 'Vincule talhões antes de registrar colheitas.'} />} />}
       {tab === 'atividades' && <DataTable rows={acts.data} columns={aCols} loading={acts.isLoading} error={acts.error} exportName={`Atividades ${s.name}`}
         toolbar={<Link to={`/diario?safra=${id}`}><Button size="sm" variant="outline"><Plus className="h-4 w-4" />Registrar atividade</Button></Link>} />}
-      {tab === 'resultado' && (
-        <Card>
-          <CardHeader title="Resultado da safra" description="Calculado a partir dos registros: atividades (mão de obra, insumos, outros) e lançamentos financeiros vinculados à safra." />
-          <div className="p-5">
-            <KeyValue items={[
-              { label: 'Custo operacional (atividades)', value: formatBRL(opCost) },
-              { label: 'Despesas lançadas na safra', value: can('finance') ? formatBRL(expenses) : 'Sem acesso ao financeiro' },
-              { label: 'Custo total', value: formatBRL(opCost + expenses) },
-              { label: 'Receitas lançadas na safra', value: can('finance') ? formatBRL(revenue) : '—' },
-              { label: 'Margem', value: can('finance') ? <span className={revenue - opCost - expenses < 0 ? 'text-danger' : 'text-ok'}>{formatBRL(revenue - opCost - expenses)}</span> : '—' },
-              { label: 'Custo por saca', value: sacks ? formatBRL((opCost + expenses) / sacks) : '—' },
-              { label: 'Custo estimado (planejamento)', value: formatBRL(s.estimated_cost) },
-              { label: 'Responsável', value: (s.employees as { full_name: string } | null)?.full_name },
-            ]} />
-            {s.notes && <p className="mt-4 whitespace-pre-wrap text-sm text-muted">{s.notes}</p>}
-          </div>
-        </Card>
-      )}
+      {tab === 'resultado' && <SeasonResultView seasonId={id} notes={s.notes} />}
 
       <ResourceFormDialog open={edit} onOpenChange={setEdit} title="Editar safra" fields={seasonFormFields(farms, lk.crops.data ?? [], lk.employees.data ?? []).map((f) => (f.name === 'farm_id' || f.name === 'crop_id' ? { ...f, disabled: true, hint: 'Não pode ser alterado após a criação' } : f))}
         initial={s} onSubmit={(v) => { const { farm_id: _f, crop_id: _c, ...rest } = v; void _f; void _c; return update.mutateAsync(rest) }} />
       <ResourceFormDialog open={!!sfDialog} onOpenChange={(o) => !o && setSfDialog(null)} title={sfDialog?.id ? 'Editar talhão na safra' : 'Vincular talhão'} fields={sfFields} initial={sfDialog}
         onSubmit={(v) => upsertSf.mutateAsync(sfDialog?.id ? { ...v, id: sfDialog.id } : v)} />
       <ResourceFormDialog open={harvestOpen} onOpenChange={setHarvestOpen} title="Registrar colheita" fields={harvestFields}
-        defaults={{ unit: sk ? 'sc' : 'kg', harvest_date: new Date().toISOString().slice(0, 10) }} onSubmit={(v) => addHarvest.mutateAsync(v)} />
+        defaults={{ unit: sk ? 'sc' : 'kg', harvest_date: toISODate(), to_stock: can('inventory') }} onSubmit={(v) => addHarvest.mutateAsync(v)} />
       <ResourceFormDialog open={varietyOpen} onOpenChange={setVarietyOpen} title={`Nova variedade de ${crop?.name}`} size="md"
         description={varieties.length ? `Cadastradas: ${varieties.map((v) => v.name).join(', ')}` : 'Nenhuma variedade cadastrada para esta cultura.'}
         fields={[

@@ -27,10 +27,8 @@ export function EquipmentPage() {
 
   const plans = usePlans()
   const year = new Date().getFullYear()
-  const costs = useQuery({ queryKey: ['equipment', 'maint-cost', orgId, year], queryFn: () => unwrap(supabase.from('maintenance_records').select('equipment_id, total_cost').eq('organization_id', orgId).eq('status', 'concluida').gte('performed_date', `${year}-01-01`)) })
-  const costBy = new Map<string, number>()
-  for (const c of costs.data ?? []) costBy.set(c.equipment_id, (costBy.get(c.equipment_id) ?? 0) + Number(c.total_cost))
-  const yearCost = [...costBy.values()].reduce((a, b) => a + b, 0)
+  const costs = useQuery({ queryKey: ['equipment', 'costs', orgId, year], queryFn: () => unwrap(supabase.rpc('equipment_costs', { p_org: orgId, p_from: `${year}-01-01`, p_to: `${year}-12-31` })) })
+  const costBy = new Map((costs.data ?? []).map((c) => [c.equipment_id, c]))
   const data = q.data ?? []
   const states = data.map((e) => maintenanceState(e))
   const overdue = (plans.data ?? []).filter((p) => p.situation === 'atrasada').length + states.filter((s) => s.label === 'Vencida').length
@@ -42,19 +40,19 @@ export function EquipmentPage() {
     { key: 'hm', header: 'Horímetro', align: 'right', sortable: true, value: (r) => Number(r.hour_meter), cell: (r) => `${formatNumber(r.hour_meter, 1)} h` },
     { key: 'status', header: 'Situação', value: (r) => r.status, cell: (r) => { const s = EQUIP_STATUS[r.status as keyof typeof EQUIP_STATUS]; return <Badge tone={s.tone}>{s.label}</Badge> } },
     { key: 'maint', header: 'Manutenção', value: (r) => maintenanceState(r).label, cell: (r) => { const m = maintenanceState(r); return <span className="flex flex-col"><Badge tone={m.tone}>{m.label}</Badge><span className="text-[11px] text-muted">{[m.nextHours !== null && `${formatNumber(m.nextHours, 0)} h`, m.nextDate && formatDate(m.nextDate)].filter(Boolean).join(' ou ')}</span></span> } },
-    { key: 'cost', header: `Manutenção ${year}`, align: 'right', sortable: true, value: (r) => costBy.get(r.id) ?? 0, cell: (r) => formatBRL(costBy.get(r.id) ?? 0) },
+    { key: 'cost', header: `Custo ${year}`, align: 'right', sortable: true, value: (r) => Number(costBy.get(r.id)?.total ?? 0), cell: (r) => formatBRL(costBy.get(r.id)?.total ?? 0) },
+    { key: 'ch', header: 'Por hora', align: 'right', sortable: true, value: (r) => Number(costBy.get(r.id)?.cost_per_hour ?? 0), cell: (r) => { const h = costBy.get(r.id)?.cost_per_hour; return h ? formatBRL(h) : 'Sem horas' } },
     { key: 'farm', header: 'Propriedade', value: (r) => r.farms?.name, cell: (r) => r.farms?.name ?? 'Compartilhado' },
   ]
   return (
     <>
-      <PageHeader title="Máquinas e equipamentos" crumbs={[{ label: 'Gestão' }, { label: 'Máquinas' }]}
-        description="Cadastro, horímetro, uso, consumo, manutenções preventivas e corretivas, com alertas por horas ou data."
+      <PageHeader title="Máquinas"
         actions={can('equipment', 'create') && <Button onClick={() => setOpen(true)}><Plus className="h-4 w-4" />Novo equipamento</Button>} />
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard label="Equipamentos" value={data.length} />
         <StatCard label="Manutenção atrasada" value={overdue} tone={overdue ? 'bad' : 'default'} />
         <StatCard label="Manutenção próxima" value={soon} tone={soon ? 'warn' : 'default'} />
-        <StatCard label={`Gasto com manutenção em ${year}`} value={formatBRL(yearCost)} />
+        <StatCard label={`Custo das máquinas em ${year}`} value={formatBRL(data.reduce((t, e) => t + Number(costBy.get(e.id)?.total ?? 0), 0))} />
       </div>
       <div className="mb-5"><MaintenanceList onlyAttention title="Precisa de atenção" /></div>
       <DataTable rows={data} columns={cols} loading={q.isLoading} error={q.error} onRetry={() => q.refetch()} onRowClick={(r) => navigate(`/maquinas/${r.id}`)} exportName="Máquinas e equipamentos"
