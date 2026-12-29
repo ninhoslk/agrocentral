@@ -31,6 +31,8 @@ const ActivitiesPage = lz(() => import('@/modules/field-activities/ActivitiesPag
 const TasksPage = lz(() => import('@/modules/tasks/TasksPage'), 'TasksPage')
 const TeamPage = lz(() => import('@/modules/team/TeamPage'), 'TeamPage')
 const FinancePage = lz(() => import('@/modules/finance/FinancePage'), 'FinancePage')
+const PurchasesPage = lz(() => import('@/modules/purchases/PurchasesPage'), 'PurchasesPage')
+const PurchaseDetailPage = lz(() => import('@/modules/purchases/PurchaseDetailPage'), 'PurchaseDetailPage')
 const BudgetPage = lz(() => import('@/modules/budget/BudgetPage'), 'BudgetPage')
 const InventoryPage = lz(() => import('@/modules/inventory/InventoryPage'), 'InventoryPage')
 const EquipmentPage = lz(() => import('@/modules/equipment/EquipmentPage'), 'EquipmentPage')
@@ -127,6 +129,8 @@ export const router = createBrowserRouter([
           { path: 'tarefas', element: m('tasks', <TasksPage />) },
           { path: 'equipe', element: m('team', <TeamPage />) },
           { path: 'financeiro', element: m('finance', <FinancePage />) },
+          { path: 'compras', element: m('purchases', <PurchasesPage />) },
+          { path: 'compras/:id', element: m('purchases', <PurchaseDetailPage />) },
           { path: 'orcamento', element: m('budget', <BudgetPage />) },
           { path: 'estoque', element: m('inventory', <InventoryPage />) },
           { path: 'maquinas', element: m('equipment', <EquipmentPage />) },

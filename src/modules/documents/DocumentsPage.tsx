@@ -5,6 +5,7 @@ import { Download, Eye, FileText, Trash2, Upload } from 'lucide-react'
 import { toast } from 'sonner'
 import { supabase } from '@/services/supabase/client'
 import { unwrap, useAppMutation } from '@/services/supabase/query'
+import { guessMime, uploadDocument } from '@/services/documents'
 import { useCurrentOrg } from '@/app/providers/OrgProvider'
 import { PageHeader } from '@/components/ui/layout'
 import { Badge, Button, FieldWrap, Select } from '@/components/ui/primitives'
@@ -23,18 +24,12 @@ export const DOC_TYPES = [
   { value: 'analise_solo', label: 'Análise de solo' }, { value: 'receita_agronomica', label: 'Receita agronômica' }, { value: 'comprovante', label: 'Comprovante' },
   { value: 'foto', label: 'Foto' }, { value: 'relatorio', label: 'Relatório' }, { value: 'outro', label: 'Outro' },
 ]
-const ALLOWED = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/heic', 'text/csv', 'text/plain', 'application/json', 'application/zip',
+const ALLOWED = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/heic', 'text/csv', 'text/plain', 'text/xml', 'application/xml', 'application/json', 'application/zip',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   'application/msword', 'application/vnd.ms-excel', 'application/vnd.google-earth.kml+xml', 'application/vnd.google-earth.kmz', 'application/geo+json']
 const MAX = 20 * 1024 * 1024
 
 type Doc = Tables<'documents'> & { farms: { name: string } | null; fields: { name: string } | null; seasons: { name: string } | null; equipment: { name: string } | null }
-
-function guessMime(f: File) {
-  if (f.type) return f.type
-  const ext = f.name.split('.').pop()?.toLowerCase()
-  return ({ kml: 'application/vnd.google-earth.kml+xml', kmz: 'application/vnd.google-earth.kmz', geojson: 'application/geo+json', csv: 'text/csv' } as Record<string, string>)[ext ?? ''] ?? 'application/octet-stream'
-}
 
 export function DocumentsPage() {
   const { orgId, farmId, farms, can } = useCurrentOrg()
@@ -80,13 +75,7 @@ export function DocumentsPage() {
 
   const upload = async (v: Record<string, unknown>) => {
     if (!file) return
-    const safe = file.name.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w.-]+/g, '_').slice(-80)
-    const path = `${orgId}/${crypto.randomUUID()}-${safe}`
-    const mime = guessMime(file)
-    const up = await supabase.storage.from('documents').upload(path, file, { contentType: mime, upsert: false })
-    if (up.error) throw up.error
-    const { error } = await supabase.from('documents').insert({ ...v, organization_id: orgId, storage_path: path, mime_type: mime, size_bytes: file.size } as never)
-    if (error) { await supabase.storage.from('documents').remove([path]); throw error }
+    await uploadDocument(orgId, file, v)
     setFile(null)
     qc.invalidateQueries({ queryKey: ['documents'] })
   }
@@ -132,7 +121,7 @@ export function DocumentsPage() {
       <PageHeader title="Documentos" crumbs={[{ label: 'Gestão' }, { label: 'Documentos' }]}
         description="Repositório privado: arquivos acessados somente por usuários autorizados, via links temporários (60 s). Máximo de 20 MB por arquivo."
         actions={can('documents', 'create') && <Button onClick={() => fileRef.current?.click()}><Upload className="h-4 w-4" />Enviar documento</Button>} />
-      <input ref={fileRef} type="file" className="hidden" onChange={(e) => onPick(e.target.files?.[0])} accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.docx,.xlsx,.doc,.xls,.csv,.txt,.kml,.kmz,.geojson,.json,.zip" />
+      <input ref={fileRef} type="file" className="hidden" onChange={(e) => onPick(e.target.files?.[0])} accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.docx,.xlsx,.doc,.xls,.csv,.txt,.kml,.kmz,.geojson,.json,.zip,.xml" />
       <div className="mb-4 flex flex-wrap gap-3">
         <FieldWrap label="Tipo" htmlFor="d-type"><Select id="d-type" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className="w-52"><option value="">Todos</option>{DOC_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}</Select></FieldWrap>
         <FieldWrap label="Validade" htmlFor="d-exp"><Select id="d-exp" value={expFilter} onChange={(e) => setExpFilter(e.target.value)} className="w-52"><option value="">Todas</option><option value="30">Vencidos ou vencendo em 30 dias</option></Select></FieldWrap>
