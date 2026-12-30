@@ -11,7 +11,7 @@ import { cn } from '@/lib/cn'
 import { formatDateTime, relativeTime } from '@/lib/format'
 
 export const CATEGORIES = [
-  { value: 'clima', label: 'Clima' }, { value: 'mercado', label: 'Mercado' }, { value: 'financeiro', label: 'Financeiro' }, { value: 'estoque', label: 'Estoque' },
+  { value: 'clima', label: 'Clima' }, { value: 'mercado', label: 'Mercado' }, { value: 'financeiro', label: 'Financeiro' }, { value: 'compras', label: 'Compras' }, { value: 'fiscal', label: 'Fiscal' }, { value: 'estoque', label: 'Estoque' },
   { value: 'maquinas', label: 'Máquinas' }, { value: 'safras', label: 'Safras' }, { value: 'tarefas', label: 'Tarefas' }, { value: 'marketplace', label: 'Marketplace' },
   { value: 'documentos', label: 'Documentos' }, { value: 'sistema', label: 'Sistema' },
 ]
@@ -40,8 +40,7 @@ export function NotificationsPage() {
 
   return (
     <>
-      <PageHeader title="Central de notificações" crumbs={[{ label: 'Visão geral' }, { label: 'Notificações' }]}
-        description="Avisos de clima, mercado, financeiro, estoque, máquinas, tarefas, documentos e marketplace. Configure em Configurações → Alertas."
+      <PageHeader title="Avisos"
         actions={<>
           <Select aria-label="Categoria" value={cat} onChange={(e) => setCat(e.target.value)} className="h-9 w-44"><option value="">Todas as categorias</option>{CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</Select>
           <Button variant="outline" disabled={!unreadIds.length} onClick={() => markRead.mutate(unreadIds)}><CheckCheck className="h-4 w-4" />Marcar todas como lidas</Button>

@@ -98,7 +98,7 @@ export function EquipmentDetailPage() {
   return (
     <>
       <PageHeader title={e.name} badge={<><Badge tone={st.tone}>{st.label}</Badge>{e.is_demo && <DataStateBadge state="demo" />}</>}
-        crumbs={[{ label: 'Gestão' }, { label: 'Máquinas', to: '/maquinas' }, { label: e.name }]}
+        crumbs={[{ label: 'Máquinas', to: '/maquinas' }, { label: e.name }]}
         description={[EQUIP_KINDS.find((k) => k.value === e.kind)?.label, e.brand, e.model, e.year].filter(Boolean).join(' · ')}
         actions={<>
           {can('equipment', 'edit') && <Button variant="outline" onClick={() => setMeters(true)}><Gauge className="h-4 w-4" />Atualizar horímetro/km</Button>}

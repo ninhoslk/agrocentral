@@ -21,18 +21,18 @@ async function newUserPage(browser: Browser, u: { email: string; password: strin
 
 const ROUTES = [
   '/', '/notificacoes', '/clima', '/mercado', '/propriedades', '/mapa', '/talhoes', '/safras', '/diario', '/tarefas', '/equipe',
-  '/financeiro', '/estoque', '/maquinas', '/documentos', '/calculadoras', '/relatorios', '/satelite', '/agroia', '/integracoes',
+  '/financeiro', '/compras', '/fiscal', '/orcamento', '/importar', '/estoque', '/maquinas', '/documentos', '/calculadoras', '/relatorios', '/satelite', '/agroia', '/integracoes',
   '/marketplace', '/marketplace/meus-anuncios', '/marketplace/mensagens', '/marketplace/favoritos', '/marketplace/novo',
   '/configuracoes/perfil', '/configuracoes/organizacao', '/configuracoes/usuarios', '/configuracoes/preferencias',
   '/configuracoes/alertas', '/configuracoes/plano', '/configuracoes/auditoria',
 ]
 
-test('todas as páginas carregam sem erros de execução', async ({ page }) => {
+for (const part of [0, 1, 2]) test(`todas as páginas carregam sem erros de execução (${part + 1}/3)`, async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(`${page.url()}: ${e.message}`))
   page.on('console', (m) => { if (m.type() === 'error' && !/favicon|ResizeObserver/.test(m.text())) errors.push(`${page.url()}: ${m.text()}`) })
   await login(page, A)
-  for (const r of ROUTES) {
+  for (const r of ROUTES.filter((_, i) => i % 3 === part)) {
     await page.goto(r)
     await expect(page.locator('h1').first()).toBeVisible()
     await page.waitForLoadState('networkidle')
@@ -65,7 +65,7 @@ test('financeiro: despesa em 3 parcelas com centavos exatos', async ({ page }) =
   await page.getByRole('button', { name: 'Salvar' }).click()
   await expect(page.getByText('Salvo com sucesso')).toBeVisible()
   // parcelas futuras podem cair fora do período padrão; contas em aberto não dependem do período
-  await page.getByRole('tab', { name: /Contas a pagar/ }).click()
+  await page.getByRole('tab', { name: /A pagar/ }).click()
   await page.getByLabel('Buscar na tabela').fill(`Despesa E2E ${RUN}`)
   await expect(page.getByText(/parcela 1\/3/)).toBeVisible()
   await expect(page.getByText(/parcela 3\/3/)).toBeVisible()
@@ -149,7 +149,7 @@ test('isolamento: usuário B não acessa dados da organização A pela interface
   await b.goto('/propriedades')
   await expect(b.getByText('Fazenda Boa Esperança')).toHaveCount(0)
   await b.goto('/financeiro')
-  await b.getByRole('tab', { name: /Lançamentos/ }).click()
+  await b.getByRole('tab', { name: /Movimentos/ }).click()
   await expect(b.getByText('Venda milho safrinha')).toHaveCount(0)
   await b.context().close()
 })

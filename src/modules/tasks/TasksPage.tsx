@@ -84,7 +84,7 @@ export function TasksPage() {
   const canEdit = can('tasks', 'edit')
   return (
     <>
-      <PageHeader title="Tarefas" crumbs={[{ label: 'Minha fazenda' }, { label: 'Tarefas' }]} description="Planeje e acompanhe tarefas com prazo, prioridade e responsável."
+      <PageHeader title="Tarefas"
         actions={<>
           <Button variant="outline" size="icon" aria-label="Alternar visualização" onClick={() => setView(view === 'board' ? 'list' : 'board')}>{view === 'board' ? <List className="h-4 w-4" /> : <Columns3 className="h-4 w-4" />}</Button>
           {can('tasks', 'create') && <Button onClick={() => setEdit({})}><Plus className="h-4 w-4" />Nova tarefa</Button>}

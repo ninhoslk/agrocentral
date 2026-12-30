@@ -73,7 +73,7 @@ export function FarmDetailPage() {
     <>
       <PageHeader
         title={f.name}
-        crumbs={[{ label: 'Minha fazenda' }, { label: 'Propriedades', to: '/propriedades' }, { label: f.name }]}
+        crumbs={[{ label: 'Propriedades', to: '/propriedades' }, { label: f.name }]}
         badge={<>{f.is_demo && <DataStateBadge state="demo" />}{f.archived_at && <Badge tone="yellow">Arquivada</Badge>}</>}
         description={[f.city && `${f.city}/${f.state ?? ''}`, TENURE_LABEL[f.tenure_type ?? '']].filter(Boolean).join(' · ')}
         actions={

@@ -95,7 +95,7 @@ export function FieldDetailPage() {
   return (
     <>
       <PageHeader title={f.name} badge={<>{f.is_demo && <DataStateBadge state="demo" />}{f.archived_at && <Badge tone="yellow">Arquivado</Badge>}</>}
-        crumbs={[{ label: 'Minha fazenda' }, { label: 'Talhões', to: '/talhoes' }, { label: f.name }]}
+        crumbs={[{ label: 'Talhões', to: '/talhoes' }, { label: f.name }]}
         description={<>{farm && <Link className="underline" to={`/propriedades/${farm.id}`}>{farm.name}</Link>} · {formatArea(area)}{f.code && ` · Código ${f.code}`}</>}
         actions={<>
           <Button variant="outline" onClick={() => navigate(`/mapa?fazenda=${f.farm_id}`)}><MapIcon className="h-4 w-4" />Mapa</Button>

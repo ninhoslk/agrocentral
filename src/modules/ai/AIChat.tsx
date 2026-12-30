@@ -87,7 +87,7 @@ export function AIChat({ suggestions, initialQuestion, compact }: { suggestions:
       <div className="-mx-1 flex min-w-0 max-w-full gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
         {suggestions.map((s) => (
           <button key={s} type="button" onClick={() => ask(s)} disabled={chat.isPending}
-            className="shrink-0 rounded-full border border-line bg-surface px-3 py-1.5 text-xs text-ink hover:border-brand-500 hover:text-brand-800 disabled:opacity-50">
+            className="shrink-0 rounded-full border border-line bg-surface min-h-9 px-3 py-1.5 text-xs text-ink hover:border-brand-500 hover:text-brand-800 disabled:opacity-50">
             <Sparkles className="mr-1 inline h-3 w-3 text-brand-600" />{s}
           </button>
         ))}

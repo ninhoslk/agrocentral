@@ -118,8 +118,8 @@ export function DocumentsPage() {
 
   return (
     <>
-      <PageHeader title="Documentos" crumbs={[{ label: 'Gestão' }, { label: 'Documentos' }]}
-        description="Repositório privado: arquivos acessados somente por usuários autorizados, via links temporários (60 s). Máximo de 20 MB por arquivo."
+      <PageHeader title="Documentos"
+        description="Só pessoas autorizadas abrem os arquivos. Até 20 MB cada."
         actions={can('documents', 'create') && <Button onClick={() => fileRef.current?.click()}><Upload className="h-4 w-4" />Enviar documento</Button>} />
       <input ref={fileRef} type="file" className="hidden" onChange={(e) => onPick(e.target.files?.[0])} accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.docx,.xlsx,.doc,.xls,.csv,.txt,.kml,.kmz,.geojson,.json,.zip,.xml" />
       <div className="mb-4 flex flex-wrap gap-3">

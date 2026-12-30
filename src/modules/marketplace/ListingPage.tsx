@@ -71,7 +71,7 @@ function ListingBody({ id, publicView }: { id: string; publicView?: boolean }) {
 
   return (
     <>
-      {!publicView && <PageHeader title={d.title} crumbs={[{ label: 'Negócios' }, { label: 'Marketplace', to: '/marketplace' }, { label: cat?.name ?? 'Anúncio' }]}
+      {!publicView && <PageHeader title={d.title} crumbs={[{ label: 'Marketplace', to: '/marketplace' }, { label: cat?.name ?? 'Anúncio' }]}
         badge={<>{d.status !== 'publicado' && <Badge tone={LISTING_STATUS[d.status as keyof typeof LISTING_STATUS].tone}>{LISTING_STATUS[d.status as keyof typeof LISTING_STATUS].label}</Badge>}{d.moderation_status !== 'ok' && <Badge tone="red">Em moderação</Badge>}<DemoBadge show={d.is_demo} /></>}
         actions={mine ? <Button variant="outline" onClick={() => navigate(`/marketplace/editar/${id}`)}>Editar anúncio</Button> : undefined} />}
       {publicView && <h1 className="mb-4 text-2xl font-semibold">{d.title}</h1>}

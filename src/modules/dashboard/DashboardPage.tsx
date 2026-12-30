@@ -27,21 +27,21 @@ type Size = 'sm' | 'md' | 'lg'
 interface WidgetCfg { id: string; size: Size }
 
 const CATALOG: { id: string; title: string; icon: ReactNode; module?: string; defaultSize: Size }[] = [
-  { id: 'resumo', title: 'Resumo da fazenda', icon: <LayoutDashboard className="h-4 w-4" />, module: 'farms', defaultSize: 'md' },
+  { id: 'resumo', title: 'Fazenda', icon: <LayoutDashboard className="h-4 w-4" />, module: 'farms', defaultSize: 'md' },
   { id: 'clima', title: 'Clima', icon: <CloudSun className="h-4 w-4" />, module: 'weather', defaultSize: 'md' },
   { id: 'mercado', title: 'Mercado', icon: <LineChart className="h-4 w-4" />, module: 'market', defaultSize: 'md' },
   { id: 'safra', title: 'Safras ativas', icon: <Sprout className="h-4 w-4" />, module: 'seasons', defaultSize: 'md' },
   { id: 'financeiro', title: 'Financeiro', icon: <Banknote className="h-4 w-4" />, module: 'finance', defaultSize: 'md' },
-  { id: 'operacao', title: 'Operação', icon: <ListChecks className="h-4 w-4" />, module: 'tasks', defaultSize: 'md' },
+  { id: 'operacao', title: 'Tarefas e campo', icon: <ListChecks className="h-4 w-4" />, module: 'tasks', defaultSize: 'md' },
   { id: 'maquinas_estoque', title: 'Estoque e máquinas', icon: <Tractor className="h-4 w-4" />, module: 'inventory', defaultSize: 'sm' },
-  { id: 'alertas', title: 'Alertas recentes', icon: <Bell className="h-4 w-4" />, defaultSize: 'sm' },
+  { id: 'alertas', title: 'Avisos', icon: <Bell className="h-4 w-4" />, defaultSize: 'sm' },
   { id: 'marketplace', title: 'Marketplace', icon: <Store className="h-4 w-4" />, module: 'marketplace', defaultSize: 'sm' },
 ]
-const DEFAULT: WidgetCfg[] = CATALOG.map((c) => ({ id: c.id, size: c.defaultSize }))
+const DEFAULT: WidgetCfg[] = ['financeiro', 'operacao', 'safra', 'clima', 'mercado', 'maquinas_estoque', 'marketplace'].map((id) => ({ id, size: CATALOG.find((c) => c.id === id)!.defaultSize }))
 const SPAN: Record<Size, string> = { sm: 'lg:col-span-1', md: 'lg:col-span-2', lg: 'lg:col-span-3' }
 
 export function DashboardPage() {
-  const { org, can, moduleEnabled, farmId, farm, profile } = useCurrentOrg()
+  const { can, moduleEnabled, farmId } = useCurrentOrg()
   const { user } = useAuth()
   const qc = useQueryClient()
   const [editing, setEditing] = useState(false)
@@ -75,19 +75,16 @@ export function DashboardPage() {
     void save(arrayMove(layout, from, to))
   }
 
-  const hour = new Date().getHours()
-  const greet = hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite'
   return (
     <>
-      <PageHeader title={`${greet}${profile?.full_name ? `, ${profile.full_name.split(' ')[0]}` : ''}`}
-        description={`${org.name}${farm ? ` · ${farm.name}` : ' · todas as propriedades'} · ${new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' })}`}
+      <PageHeader title="Início"
         actions={editing ? <>
-          <Button variant="outline" onClick={() => setAddOpen(true)}><Plus className="h-4 w-4" />Adicionar widget</Button>
+          <Button variant="outline" onClick={() => setAddOpen(true)}><Plus className="h-4 w-4" />Adicionar bloco</Button>
           <Button variant="outline" onClick={() => void save(DEFAULT)}>Restaurar padrão</Button>
           <Button onClick={() => setEditing(false)}>Concluir</Button>
-        </> : <span><Button variant="ghost" size="sm" onClick={() => setEditing(true)}>Personalizar painel</Button></span>} />
+        </> : <span><Button variant="ghost" size="sm" onClick={() => setEditing(true)}>Personalizar</Button></span>} />
       {moduleEnabled('finance') && can('finance') && !editing && <div className="mb-6 min-w-0"><FinanceAIPanel /></div>}
-      {editing && <p className="mb-3 rounded-lg bg-brand-50 px-3 py-2 text-xs text-brand-900">Arraste os widgets pelo ícone ⋮⋮ para reorganizar, altere o tamanho ou remova. As preferências são salvas no seu usuário.</p>}
+      {editing && <p className="mb-3 rounded-lg bg-brand-50 px-3 py-2 text-xs text-brand-900">Arraste pelo ícone ⋮⋮ para mudar a ordem, altere o tamanho ou remova.</p>}
       {layout === null ? <div className="grid gap-4 lg:grid-cols-4">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-48 lg:col-span-2" />)}</div> : (
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
           <SortableContext items={visible.map((w) => w.id)} strategy={rectSortingStrategy}>
@@ -103,12 +100,12 @@ export function DashboardPage() {
           </SortableContext>
         </DndContext>
       )}
-      <Dialog open={addOpen} onOpenChange={setAddOpen} title="Adicionar widget" size="sm">
+      <Dialog open={addOpen} onOpenChange={setAddOpen} title="Adicionar bloco" size="sm">
         <ul className="space-y-2">
           {CATALOG.filter((c) => allowed(c.id) && !layout?.some((w) => w.id === c.id)).map((c) => (
             <li key={c.id}><Button variant="outline" className="w-full justify-start" onClick={() => { void save([...(layout ?? []), { id: c.id, size: c.defaultSize }]); setAddOpen(false) }}>{c.icon}{c.title}</Button></li>
           ))}
-          {CATALOG.filter((c) => allowed(c.id) && !layout?.some((w) => w.id === c.id)).length === 0 && <li className="text-sm text-muted">Todos os widgets disponíveis já estão no painel.</li>}
+          {CATALOG.filter((c) => allowed(c.id) && !layout?.some((w) => w.id === c.id)).length === 0 && <li className="text-sm text-muted">Todos os blocos já estão na tela.</li>}
         </ul>
       </Dialog>
     </>

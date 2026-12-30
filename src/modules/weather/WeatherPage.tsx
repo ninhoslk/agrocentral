@@ -72,8 +72,8 @@ export function WeatherPage() {
 
   return (
     <>
-      <PageHeader title="Clima e alertas" crumbs={[{ label: 'Visão geral' }, { label: 'Clima' }]}
-        description="Previsão por propriedade com fonte, horário de atualização e validade. Previsão não é certeza e não substitui avisos oficiais."
+      <PageHeader title="Clima"
+        description="Previsão não é certeza e não substitui avisos oficiais."
         actions={<>
           {!farmId && farms.length > 1 && <Select aria-label="Propriedade" value={active ?? ''} onChange={(e) => setSelected(e.target.value)} className="h-9 w-56">{farms.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</Select>}
           <Button variant="outline" onClick={() => void refresh()} loading={refreshing}><RefreshCw className="h-4 w-4" />Atualizar</Button>

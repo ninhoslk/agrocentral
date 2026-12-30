@@ -69,8 +69,7 @@ export function CalculatorsPage() {
 
   return (
     <>
-      <PageHeader title="Calculadoras agrícolas" crumbs={[{ label: 'Gestão' }, { label: 'Calculadoras' }]}
-        description="Cada calculadora mostra fórmula, unidades e premissas. Áreas podem ser importadas dos talhões cadastrados." />
+      <PageHeader title="Calculadoras agrícolas" />
       <div className="grid gap-5 lg:grid-cols-[220px_1fr]">
         <nav aria-label="Calculadoras" className="card h-fit p-2">
           <Select aria-label="Calculadora" className="mb-2 lg:hidden" value={calc} onChange={(e) => setCalc(e.target.value as Calc)}>{LIST.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</Select>

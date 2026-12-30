@@ -3,7 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import * as RDialog from '@radix-ui/react-dialog'
 import {
-  Banknote, Bell, BookOpen, Building2, ChevronsLeft, ChevronsRight, FilePlus2, LayoutDashboard, LineChart, ListChecks, ListPlus, LogOut, MessagesSquare, CloudSun, Boxes, Map as MapIcon, Menu,
+  Banknote, Bell, BookOpen, Building2, ChevronDown, ChevronsLeft, ChevronsRight, FilePlus2, FileUp, House, ListChecks, ListPlus, ShoppingCart, LogOut, MessagesSquare, CloudSun, Boxes, Map as MapIcon, Menu,
   PiggyBank, Plus, Receipt, Search, Store, User, WifiOff, X,
 } from 'lucide-react'
 import { cn } from '@/lib/cn'
@@ -55,12 +55,22 @@ function useVisibleNav() {
 
 function Sidebar({ collapsed, onNavigate, large }: { collapsed: boolean; onNavigate?: () => void; large?: boolean }) {
   const groups = useVisibleNav()
+  const { pathname } = useLocation()
+  const [toggled, setToggled] = useState<Record<string, boolean>>(() => { try { return JSON.parse(localStorage.getItem('agro.menu') ?? '{}') as Record<string, boolean> } catch { return {} } })
+  const inside = (g: (typeof groups)[number]) => g.items.some((it) => it.to !== '/' && (pathname === it.to || pathname.startsWith(`${it.to}/`)))
+  // no celular o menu já abre inteiro; no computador cada grupo lembra a escolha da pessoa
+  const isOpen = (g: (typeof groups)[number]) => !g.label || collapsed || large || inside(g) || (toggled[g.id] ?? g.open ?? false)
+  const toggle = (g: (typeof groups)[number]) => setToggled((t) => { const n = { ...t, [g.id]: !isOpen(g) }; try { localStorage.setItem('agro.menu', JSON.stringify(n)) } catch { /* */ } return n })
   return (
-    <nav aria-label="Menu principal" className="flex-1 space-y-5 overflow-y-auto overscroll-contain px-3 py-4 scrollbar-thin">
+    <nav aria-label="Menu principal" className="flex-1 space-y-3 overflow-y-auto overscroll-contain px-3 py-4 scrollbar-thin">
       {groups.map((g) => (
-        <div key={g.label}>
-          {!collapsed && <div className="px-2 pb-1 text-xs font-medium text-muted">{g.label}</div>}
-          <ul className="space-y-0.5">
+        <div key={g.id} className={g.id === 'conta' ? 'border-t border-line pt-3' : ''}>
+          {!collapsed && g.label && (large ? <div className="px-2 pb-1 text-xs font-medium text-muted">{g.label}</div> : (
+            <button type="button" onClick={() => toggle(g)} aria-expanded={isOpen(g)} className="flex w-full items-center justify-between rounded-lg px-2 py-1 text-xs font-medium text-muted hover:text-ink">
+              {g.label}<ChevronDown className={cn('h-3.5 w-3.5 transition-transform', !isOpen(g) && '-rotate-90')} aria-hidden />
+            </button>
+          ))}
+          {isOpen(g) && <ul className="space-y-0.5">
             {g.items.map((it) => (
               <li key={it.to + it.label}>
                 <NavLink
@@ -79,13 +89,12 @@ function Sidebar({ collapsed, onNavigate, large }: { collapsed: boolean; onNavig
                     <>
                       <it.icon className={cn('h-[18px] w-[18px] shrink-0', isActive ? 'text-brand-700' : '')} aria-hidden strokeWidth={1.75} />
                       {!collapsed && <span className="truncate">{it.label}</span>}
-                      {!collapsed && it.tag && <span className="ml-auto shrink-0 whitespace-nowrap text-[11px] text-muted">{it.tag}</span>}
                     </>
                   )}
                 </NavLink>
               </li>
             ))}
-          </ul>
+          </ul>}
         </div>
       ))}
     </nav>
@@ -144,7 +153,8 @@ function FarmSelector({ className }: { className?: string }) {
 const QUICK = [
   { label: 'Registrar atividade', icon: BookOpen, to: '/diario?novo=1', module: 'activities' },
   { label: 'Adicionar despesa', icon: Receipt, to: '/financeiro?novo=despesa', module: 'finance' },
-  { label: 'Orçar despesa', icon: PiggyBank, to: '/orcamento?aba=micro&novo=despesa', module: 'budget' },
+  { label: 'Importar nota fiscal', icon: FileUp, to: '/fiscal?importar=1', module: 'fiscal' },
+  { label: 'Pedir compra', icon: ShoppingCart, to: '/compras?novo=1', module: 'purchases' },
   { label: 'Criar tarefa', icon: ListPlus, to: '/tarefas?novo=1', module: 'tasks' },
   { label: 'Anexar documento', icon: FilePlus2, to: '/documentos?novo=1', module: 'documents' },
   { label: 'Cadastrar anúncio', icon: Store, to: '/marketplace/novo', module: 'marketplace' },
@@ -177,14 +187,13 @@ function MenuShortcuts({ onNavigate }: { onNavigate: () => void }) {
     { to: '/mapa', label: 'Mapa', icon: MapIcon, ok: moduleEnabled('farms') && can('farms') },
     { to: '/marketplace', label: 'Marketplace', icon: Store, ok: moduleEnabled('marketplace') },
     { to: '/marketplace/mensagens', label: 'Mensagens', icon: MessagesSquare, ok: moduleEnabled('marketplace') },
-    { to: '/financeiro', label: 'Financeiro', icon: Banknote, ok: moduleEnabled('finance') && can('finance') },
+    { to: '/compras', label: 'Compras', icon: ShoppingCart, ok: moduleEnabled('purchases') && can('purchases') },
     { to: '/orcamento', label: 'Orçamento', icon: PiggyBank, ok: moduleEnabled('budget') && can('budget') },
     { to: '/clima', label: 'Clima', icon: CloudSun, ok: moduleEnabled('weather') && can('weather') },
-    { to: '/mercado', label: 'Mercado', icon: LineChart, ok: moduleEnabled('market') && can('market') },
     { to: '/diario', label: 'Diário', icon: BookOpen, ok: moduleEnabled('activities') && can('activities') },
     { to: '/tarefas', label: 'Tarefas', icon: ListChecks, ok: moduleEnabled('tasks') && can('tasks') },
     { to: '/estoque', label: 'Estoque', icon: Boxes, ok: moduleEnabled('inventory') && can('inventory') },
-  ].filter((x) => x.ok).slice(0, 12)
+  ].filter((x) => x.ok).slice(0, 8)
   return (
     <ul className="grid grid-cols-4 gap-2 border-b border-line px-3 py-3" aria-label="Atalhos">
       {all.map((x) => (
@@ -207,12 +216,11 @@ function BottomBar({ onMenu, onQuick }: { onMenu: () => void; onQuick: () => voi
     : moduleEnabled('finance') && can('finance')
       ? { to: '/financeiro', label: 'Financeiro', icon: Banknote }
       : { to: '/tarefas', label: 'Tarefas', icon: ListChecks }
-  // Segundo atalho: orçamento (planejamento do dia a dia) quando disponível; senão o mapa
-  const second = moduleEnabled('budget') && can('budget')
-    ? { to: '/orcamento', label: 'Orçamento', icon: PiggyBank }
+  const second = moduleEnabled('marketplace') && moduleEnabled('finance') && can('finance')
+    ? { to: '/financeiro', label: 'Financeiro', icon: Banknote }
     : { to: '/mapa', label: 'Mapa', icon: MapIcon }
   const items = [
-    { to: '/', label: 'Início', icon: LayoutDashboard },
+    { to: '/', label: 'Início', icon: House },
     second,
     null,
     fourth,
@@ -337,7 +345,7 @@ export function AppLayout({ children }: { children?: ReactNode }) {
           {children ?? <Outlet />}
         </main>
         <footer className="no-print hidden border-t border-line px-6 py-3 text-center text-[11px] text-muted lg:block">
-          AgroCentral · Sua fazenda, seus dados, suas decisões. · <Link to="/termos" className="underline">Termos</Link> · <Link to="/privacidade" className="underline">Privacidade</Link>
+          <Link to="/termos" className="underline">Termos</Link> · <Link to="/privacidade" className="underline">Privacidade</Link>
         </footer>
       </div>
 

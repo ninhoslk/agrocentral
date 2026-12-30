@@ -80,7 +80,7 @@ export function FarmMapPage() {
   if (!activeFarmId) {
     return (
       <>
-        <PageHeader title="Mapa da fazenda" crumbs={[{ label: 'Minha fazenda' }, { label: 'Mapa' }]} />
+        <PageHeader title="Mapa da fazenda" />
         {farms.length ? (
           <div className="card max-w-md space-y-3 p-5">
             <p className="text-sm">Escolha a propriedade para abrir o mapa:</p>
@@ -143,7 +143,7 @@ export function FarmMapPage() {
     <>
       <PageHeader
         title="Mapa da fazenda"
-        crumbs={[{ label: 'Minha fazenda' }, { label: 'Propriedades', to: '/propriedades' }, { label: f?.name ?? '…', to: `/propriedades/${activeFarmId}` }, { label: 'Mapa' }]}
+        crumbs={[{ label: 'Propriedades', to: '/propriedades' }, { label: f?.name ?? '…', to: `/propriedades/${activeFarmId}` }, { label: 'Mapa' }]}
         badge={f?.is_demo ? <DataStateBadge state="demo" /> : undefined}
         description={f?.is_demo ? 'Geometrias ilustrativas — não representam limites georreferenciados confirmados.' : 'Desenhe limites e talhões, importe arquivos KML/KMZ/GeoJSON e marque pontos de interesse. Área e perímetro são calculados automaticamente.'}
         actions={desktop ? (

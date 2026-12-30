@@ -71,8 +71,8 @@ export function MarketplacePage() {
 
   return (
     <>
-      <PageHeader title="Marketplace" crumbs={[{ label: 'Negócios' }, { label: 'Marketplace' }]}
-        description="Máquinas, implementos, insumos, grãos, serviços, frete e imóveis rurais. A AgroCentral aproxima as partes — a negociação é entre comprador e anunciante."
+      <PageHeader title="Marketplace"
+        description="A negociação é direta entre comprador e anunciante."
         actions={<Button onClick={() => navigate('/marketplace/novo')}><Plus className="h-4 w-4" />Anunciar</Button>} />
       <form className="mb-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); setF({ q: text.trim() }) }} role="search">
         <div className="relative flex-1">

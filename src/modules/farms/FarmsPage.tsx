@@ -52,8 +52,7 @@ export function FarmsPage() {
     <>
       <PageHeader
         title="Propriedades"
-        description="Cadastre suas fazendas, limites geográficos, áreas e documentos."
-        crumbs={[{ label: 'Minha fazenda' }, { label: 'Propriedades' }]}
+       
         actions={
           <>
             <Button variant="outline" onClick={() => setShowArchived((s) => !s)}>{showArchived ? 'Ver ativas' : 'Ver arquivadas'}</Button>

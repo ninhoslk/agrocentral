@@ -41,7 +41,7 @@ export function SettingsPage() {
   ]
   return (
     <>
-      <PageHeader title="Configurações" crumbs={[{ label: 'Configurações' }]} />
+      <PageHeader title="Configurações" />
       <Tabs value={tab as Tab} onChange={(t) => navigate(`/configuracoes/${t}`)} className="mb-5" items={items} />
       {tab === 'perfil' && <ProfileTab />}
       {tab === 'organizacao' && <OrgTab />}
@@ -301,17 +301,16 @@ function PrefsTab() {
         </div>
       </Card>
       <Card>
-        <CardHeader title="Cotações favoritas" description="Aparecem no dashboard e em destaque no Mercado." />
+        <CardHeader title="Cotações favoritas" description="Aparecem no Início e em destaque no Mercado." />
         <ul className="grid gap-2 p-5 sm:grid-cols-2">
           {(inst.data ?? []).map((i) => <li key={i.id}><Checkbox label={i.name} checked={favs.includes(i.id)} onChange={(e) => void save({ favorite_instruments: e.target.checked ? [...favs, i.id] : favs.filter((f) => f !== i.id) })} /></li>)}
         </ul>
       </Card>
       <Card className="lg:col-span-2">
-        <CardHeader title="Dashboard" />
+        <CardHeader title="Tela inicial" />
         <div className="flex flex-wrap items-center gap-3 p-5 text-sm">
-          <span className="text-muted">Personalize widgets diretamente no painel.</span>
-          <Link to="/"><Button variant="outline" size="sm">Abrir dashboard</Button></Link>
-          <Button variant="ghost" size="sm" onClick={() => void save({ dashboard_layout: null })}>Restaurar layout padrão</Button>
+          <Link to="/"><Button variant="outline" size="sm">Abrir Início</Button></Link>
+          <Button variant="ghost" size="sm" onClick={() => void save({ dashboard_layout: null })}>Voltar ao padrão</Button>
         </div>
       </Card>
     </div>
@@ -331,7 +330,7 @@ function AlertsTab() {
   return (
     <div className="space-y-5">
       <Card>
-        <CardHeader title="Preferências por categoria" description="Notificações internas são geradas no servidor, deduplicadas e registradas com horário de criação e leitura. E-mail e push serão habilitados após configuração de envio e consentimento." />
+        <CardHeader title="Preferências por categoria" description="Avisos aparecem no sino. O envio por e-mail ainda depende de configuração." />
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-surface/70 text-left text-xs text-muted"><tr><th className="px-4 py-2">Categoria</th><th className="px-4 py-2">Na plataforma</th><th className="px-4 py-2">Prioridade mínima</th><th className="px-4 py-2">Horário de silêncio</th></tr></thead>

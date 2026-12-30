@@ -50,7 +50,7 @@ export function MessagesPage() {
   const active = convs.data?.find((c) => c.id === id)
   return (
     <>
-      <PageHeader title="Mensagens" crumbs={[{ label: 'Negócios' }, { label: 'Marketplace', to: '/marketplace' }, { label: 'Mensagens' }]}
+      <PageHeader title="Mensagens" crumbs={[{ label: 'Marketplace', to: '/marketplace' }, { label: 'Mensagens' }]}
         description="Conversas e propostas entre compradores e anunciantes. Não compartilhe dados bancários ou senhas." />
       <div className="card grid min-h-[60vh] overflow-hidden md:grid-cols-[320px_1fr]">
         <aside className={cn('border-r border-line', id && 'hidden md:block')}>

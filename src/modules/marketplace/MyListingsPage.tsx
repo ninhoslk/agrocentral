@@ -44,7 +44,7 @@ export function MyListingsPage() {
   ]
   return (
     <>
-      <PageHeader title="Meus anúncios" crumbs={[{ label: 'Negócios' }, { label: 'Marketplace', to: '/marketplace' }, { label: 'Meus anúncios' }]}
+      <PageHeader title="Meus anúncios" crumbs={[{ label: 'Marketplace', to: '/marketplace' }, { label: 'Meus anúncios' }]}
         actions={<Button onClick={() => navigate('/marketplace/novo')}><Plus className="h-4 w-4" />Novo anúncio</Button>} />
       <DataTable rows={q.data} columns={cols} loading={q.isLoading} error={q.error} onRowClick={(r) => navigate(`/marketplace/anuncio/${r.id}`)} exportName="Meus anúncios"
         empty={<EmptyState icon={<Tag className="h-6 w-6" />} title="Você ainda não anunciou" description="Publique máquinas, insumos, grãos ou serviços." action={<Button onClick={() => navigate('/marketplace/novo')}>Criar anúncio</Button>} />} />
@@ -62,7 +62,7 @@ export function FavoritesPage() {
   const rows = (q.data ?? []).map((f) => f.listings as unknown as ListingCard | null).filter(Boolean) as ListingCard[]
   return (
     <>
-      <PageHeader title="Favoritos" crumbs={[{ label: 'Negócios' }, { label: 'Marketplace', to: '/marketplace' }, { label: 'Favoritos' }]} description="Anúncios salvos. Anúncios removidos pela moderação ou excluídos deixam de aparecer." />
+      <PageHeader title="Favoritos" crumbs={[{ label: 'Marketplace', to: '/marketplace' }, { label: 'Favoritos' }]} description="Anúncios salvos. Anúncios removidos pela moderação ou excluídos deixam de aparecer." />
       {q.isLoading ? <LoadingRows /> : !rows.length ? <div className="card"><EmptyState icon={<Heart className="h-6 w-6" />} title="Nenhum favorito" description="Toque em Salvar nos anúncios que quiser acompanhar." /></div> : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {rows.map((l) => <ListingCardView key={l.id} l={l} fav={favs.set.has(l.id)} onFav={() => favs.toggle(l.id)} />)}

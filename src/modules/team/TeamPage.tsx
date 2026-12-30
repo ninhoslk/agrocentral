@@ -93,7 +93,7 @@ export function TeamPage() {
   const currentTeam = teams.data?.find((t) => t.id === members?.id)
   return (
     <>
-      <PageHeader title="Equipe" crumbs={[{ label: 'Minha fazenda' }, { label: 'Equipe' }]} description="Colaboradores, equipes e registro de horas. Para dar acesso ao sistema, convide o usuário em Configurações → Usuários."
+      <PageHeader title="Equipe" description="Para dar acesso ao sistema, convide em Configurações → Usuários."
         actions={can('team', 'create') && <>
           {tab === 'colaboradores' && <Button onClick={() => setEmp({})}><Plus className="h-4 w-4" />Novo colaborador</Button>}
           {tab === 'equipes' && <Button onClick={() => setTeam({})}><Plus className="h-4 w-4" />Nova equipe</Button>}

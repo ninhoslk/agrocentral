@@ -80,8 +80,7 @@ export function ActivitiesPage() {
 
   return (
     <>
-      <PageHeader title="Diário de campo" crumbs={[{ label: 'Minha fazenda' }, { label: 'Diário de campo' }]}
-        description="Registro do que acontece na propriedade: operações, insumos, máquinas, equipe e custos."
+      <PageHeader title="Diário de campo"
         actions={<>
           <Button variant="outline" size="icon" aria-label={view === 'timeline' ? 'Ver tabela' : 'Ver linha do tempo'} onClick={() => setView(view === 'timeline' ? 'table' : 'timeline')}>{view === 'timeline' ? <List className="h-4 w-4" /> : <Rows3 className="h-4 w-4" />}</Button>
           {can('activities', 'create') && <Button onClick={() => setOpen(true)}><Plus className="h-4 w-4" />Registrar atividade</Button>}

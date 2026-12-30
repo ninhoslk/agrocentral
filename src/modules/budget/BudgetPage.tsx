@@ -120,8 +120,7 @@ export function BudgetPage() {
   const canCreate = can('budget', 'create')
   return (
     <>
-      <PageHeader title="Orçamento" crumbs={[{ label: 'Gestão' }, { label: 'Orçamento' }]}
-        description="Planeje (MICRO), consolide (MACRO) e decida (RESUMO). O realizado vem do Financeiro — nada é digitado duas vezes."
+      <PageHeader title="Orçamento"
         actions={<>
           {can('budget', 'export') && <Dropdown trigger={<Button variant="outline" aria-label="Exportar"><FileText className="h-4 w-4" /><span className="max-sm:hidden">Exportar</span></Button>}
             items={[{ label: 'Excel (MICRO, MACRO, RESUMO)', icon: <FileSpreadsheet className="h-4 w-4" />, onSelect: () => void doExport('xlsx') }, { label: 'PDF executivo', icon: <FileText className="h-4 w-4" />, onSelect: () => void doExport('pdf') }]} />}

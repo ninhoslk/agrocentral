@@ -7,7 +7,7 @@ test.use({ ...devices['iPhone 13'], browserName: 'chromium' })
 
 const ROUTES = [
   '/', '/notificacoes', '/clima', '/mercado', '/propriedades', '/mapa', '/talhoes', '/safras', '/diario', '/tarefas', '/equipe',
-  '/financeiro', '/estoque', '/maquinas', '/documentos', '/calculadoras', '/relatorios', '/satelite', '/agroia', '/integracoes',
+  '/financeiro', '/compras', '/fiscal', '/orcamento', '/importar', '/estoque', '/maquinas', '/documentos', '/calculadoras', '/relatorios', '/satelite', '/agroia', '/integracoes',
   '/marketplace', '/marketplace/meus-anuncios', '/marketplace/mensagens', '/marketplace/novo', '/configuracoes/perfil',
   '/configuracoes/organizacao', '/configuracoes/usuarios', '/configuracoes/alertas',
 ]
@@ -20,13 +20,13 @@ async function login(page: import('@playwright/test').Page, u = A) {
   await expect(page.getByRole('navigation', { name: 'Navegação rápida' })).toBeVisible()
 }
 
-test('celular: todas as páginas sem rolagem lateral, com navegação inferior e alvos de toque', async ({ page }) => {
+for (const part of [0, 1, 2]) test(`celular: todas as páginas sem rolagem lateral, com navegação inferior e alvos de toque (${part + 1}/3)`, async ({ page }) => {
   test.setTimeout(180_000)
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(`${page.url()}: ${e.message}`))
   await login(page)
   const report: string[] = []
-  for (const r of ROUTES) {
+  for (const r of ROUTES.filter((_, i) => i % 3 === part)) {
     await page.goto(r)
     await expect(page.locator('h1').first()).toBeVisible()
     await page.waitForLoadState('networkidle')
@@ -68,8 +68,9 @@ test('celular: menu inferior, ações rápidas e menu completo funcionam por toq
   await expect(page.getByRole('dialog', { name: 'Menu' })).toBeVisible()
   await page.getByRole('link', { name: 'Estoque' }).first().tap()
   await expect(page).toHaveURL(/\/estoque/)
-  await expect(page.getByRole('heading', { name: 'Estoque e almoxarifado' })).toBeVisible()
-  await page.getByRole('link', { name: 'Mapa' }).tap()
+  await expect(page.getByRole('heading', { name: 'Estoque', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Menu' }).tap()
+  await page.getByRole('link', { name: 'Mapa' }).first().tap()
   await expect(page.locator('.leaflet-container')).toBeVisible()
 })
 

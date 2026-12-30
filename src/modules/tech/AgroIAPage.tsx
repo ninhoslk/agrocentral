@@ -15,9 +15,8 @@ export function AgroIAPage() {
   const o = ov.data?.overview
   return (
     <>
-      <PageHeader title="AgroCentral IA" crumbs={[{ label: 'Tecnologia' }, { label: 'AgroCentral IA' }]}
-        badge={<Badge tone={ov.data?.ai?.configured ? 'green' : 'yellow'}>{ov.data?.ai?.configured ? 'IA ativa' : 'IA não configurada'}</Badge>}
-        description="Pergunte sobre caixa, lucro, orçamento e projeções. Os números vêm do Financeiro e do Orçamento, calculados pelo sistema; a IA explica e recomenda." />
+      <PageHeader title="AgroCentral IA"
+        badge={<Badge tone={ov.data?.ai?.configured ? 'green' : 'yellow'}>{ov.data?.ai?.configured ? 'IA ativa' : 'IA não configurada'}</Badge>} />
       {!can('finance') ? <Card className="p-6 text-sm text-muted">Seu papel não tem acesso ao Financeiro.</Card> : (
         <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
           <Card className="min-w-0 p-3 sm:p-4"><AIChat suggestions={ov.data?.suggestions ?? ['Quanto posso gastar hoje?', 'Como fechamos ontem?']} initialQuestion={params.get('q') ?? undefined} /></Card>

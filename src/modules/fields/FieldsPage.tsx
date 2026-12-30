@@ -62,8 +62,7 @@ export function FieldsPage() {
 
   return (
     <>
-      <PageHeader title="Talhões" crumbs={[{ label: 'Minha fazenda' }, { label: 'Talhões' }]}
-        description="Unidades de manejo de cada propriedade. O histórico é preservado quando o talhão é reutilizado em novas safras."
+      <PageHeader title="Talhões"
         actions={can('fields', 'create') && farms.length > 0 ? <Button onClick={() => setOpen(true)}><Plus className="h-4 w-4" />Novo talhão</Button> : undefined} />
       <Tabs value={tab} onChange={setTab} className="mb-4" items={[{ value: 'lista', label: 'Lista' }, { value: 'comparativo', label: 'Comparativo entre talhões' }]} />
       {tab === 'lista' ? (
