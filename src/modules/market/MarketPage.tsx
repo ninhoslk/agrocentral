@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Bell, Plus, RefreshCw, Star } from 'lucide-react'
@@ -9,7 +9,7 @@ import { unwrap, useAppMutation } from '@/services/supabase/query'
 import { useAuth } from '@/app/providers/AuthProvider'
 import { useCurrentOrg } from '@/app/providers/OrgProvider'
 import { PageHeader } from '@/components/ui/layout'
-import { Badge, Button, Card, CardHeader, Select } from '@/components/ui/primitives'
+import { Button, Card, CardHeader, Select, Tabs } from '@/components/ui/primitives'
 import { DataTable, type Column } from '@/components/tables/DataTable'
 import { DataStateBadge, EmptyState, SourceLine } from '@/components/feedback/states'
 import { ResourceFormDialog, type FieldDef } from '@/components/forms/ResourceForm'
@@ -20,10 +20,18 @@ import { quoteState, syncOfficialQuotes, variation, type Quote } from '@/service
 
 import { useMarketData, seriesOf, type Instrument } from '@/hooks/useMarket'
 import { NewsList } from '@/modules/ai/NewsList'
+import { COMMODITIES } from './world'
+import { SupplyView, TradeView } from './WorldView'
+
+const TABS = [{ value: 'cotacoes', label: 'Cotações' }, { value: 'mundo', label: 'Oferta mundial' }, { value: 'exportacao', label: 'Exportação brasileira' }, { value: 'noticias', label: 'Notícias' }] as const
+type Tab = (typeof TABS)[number]['value']
 
 export function MarketPage() {
   const { orgId, can } = useCurrentOrg()
   const { user } = useAuth()
+  const [params, setParams] = useSearchParams()
+  const tab: Tab = TABS.find((t) => t.value === params.get('aba'))?.value ?? 'cotacoes', product = COMMODITIES.find((c) => c.value === params.get('produto'))?.value ?? 'soja'
+  const go = (aba: string, produto = product) => setParams(aba === 'cotacoes' ? {} : aba === 'noticias' ? { aba } : { aba, produto }, { replace: true })
   const qc = useQueryClient()
   const { instruments, quotes } = useMarketData(365)
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
@@ -97,13 +105,16 @@ export function MarketPage() {
 
   return (
     <>
-      <PageHeader title="Mercado agrícola e câmbio" crumbs={[{ label: 'Visão geral' }, { label: 'Mercado' }]}
-        description="Cada valor exibe fonte, praça, unidade, data de referência e status. Séries de praças, fontes ou unidades diferentes nunca são misturadas."
-        actions={<>
-          <Button variant="outline" onClick={() => void doSync()} loading={syncing}><RefreshCw className="h-4 w-4" />Atualizar câmbio oficial</Button>
+      <PageHeader title="Mercado" actions={tab === 'cotacoes' && <>
+          <Button variant="outline" onClick={() => void doSync()} loading={syncing}><RefreshCw className="h-4 w-4" />Atualizar câmbio</Button>
           {can('market', 'create') && <Button onClick={() => setManualOpen(true)}><Plus className="h-4 w-4" />Lançar cotação</Button>}
         </>} />
-
+      <Tabs value={tab} onChange={(t) => go(t)} className="mb-4" items={[...TABS]} />
+      {(tab === 'mundo' || tab === 'exportacao') && <>
+        <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Produto">{COMMODITIES.map((c) => <Button key={c.value} size="sm" variant={product === c.value ? 'primary' : 'outline'} aria-pressed={product === c.value} onClick={() => go(tab, c.value)}>{c.label}</Button>)}</div>
+        {tab === 'mundo' ? <SupplyView commodity={product} /> : <TradeView commodity={product} />}
+      </>}
+      {tab === 'cotacoes' && <>
       {quotes.isLoading ? null : !cards.length && (
         <div className="card mb-5"><EmptyState title="Nenhuma cotação armazenada" description="Clique em “Atualizar câmbio oficial” para buscar as séries do Banco Central, ou lance cotações manuais." /></div>
       )}
@@ -164,7 +175,7 @@ export function MarketPage() {
 
       {withoutData.length > 0 && (
         <Card className="mt-5">
-          <CardHeader title="Indicadores sem fonte configurada" description="Não exibimos preços inventados. Lance cotações manuais (com fonte e praça) ou contrate um fornecedor licenciado." />
+          <CardHeader title="Sem cotação ainda" description="Lance o preço da sua praça. O AgroCentral não mostra preço sem fonte." />
           <ul className="grid gap-2 p-4 sm:grid-cols-2 lg:grid-cols-3">
             {withoutData.map((i) => (
               <li key={i.id} className="flex items-center justify-between gap-2 rounded-lg bg-surface px-3 py-2 text-sm">
@@ -194,9 +205,9 @@ export function MarketPage() {
       </div>
       <p className="mt-6 text-[11px] text-muted">
         Câmbio: Banco Central do Brasil (SGS), taxa de referência diária — não é preço negociável em tempo real. Cotações agrícolas (CEPEA, CONAB etc.) exigem licença para uso comercial e não estão integradas.
-        <Badge className="ml-1">{instruments.data?.length ?? 0} indicadores</Badge>
       </p>
 
+      </>}
       <ResourceFormDialog open={manualOpen} onOpenChange={setManualOpen} title="Lançar cotação" description="Informe sempre a fonte e a praça. Cotações manuais ficam visíveis apenas para sua organização."
         fields={manualFields} defaults={{ status: 'manual', observed_date: new Date().toISOString().slice(0, 10), instrument_id: 'SOJA', unit: 'BRL/sc 60 kg' }}
         onSubmit={(v) => { const { observed_date, ...rest } = v; return addManual.mutateAsync({ ...rest, observed_date }) }} />
@@ -206,11 +217,11 @@ export function MarketPage() {
           { name: 'target_value', label: 'Valor-alvo', type: 'number', required: true, min: 0.000001, span: 1 },
           { name: 'region', label: 'Praça (opcional)', type: 'text', maxLength: 80, span: 3, hint: 'Vazio = qualquer praça/fonte do indicador' },
         ]} defaults={{ direction: 'acima' }} onSubmit={(v) => addRule.mutateAsync(v)} />
-      <Card className="mt-5 min-w-0">
-        <CardHeader title="Economia e geopolítica" description="Manchetes reais dos últimos 7 dias, com veículo e data. Para entender o impacto no seu custo e preço, pergunte à AgroCentral IA." />
+      {tab === 'noticias' && <Card className="min-w-0">
+        <CardHeader title="Economia e geopolítica" description="Últimos 7 dias" />
         <div className="p-4"><NewsList limit={12} /></div>
         <div className="border-t border-line px-4 py-3 text-xs"><Link to="/agroia?q=O%20que%20est%C3%A1%20acontecendo%20no%20mercado%20que%20pode%20me%20afetar%3F" className="text-brand-700 underline">Perguntar à IA como isso me afeta</Link></div>
-      </Card>
+      </Card>}
     </>
   )
 }

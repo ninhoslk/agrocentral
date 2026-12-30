@@ -44,6 +44,7 @@ const CalculatorsPage = lz(() => import('@/modules/calculators/CalculatorsPage')
 const ReportsPage = lz(() => import('@/modules/reports/ReportsPage'), 'ReportsPage')
 const SatellitePage = lz(() => import('@/modules/tech/TechPages'), 'SatellitePage')
 const AgroIAPage = lz(() => import('@/modules/tech/AgroIAPage'), 'AgroIAPage')
+const ImportPage = lz(() => import('@/modules/imports/ImportPage'), 'ImportPage')
 const IntegrationsPage = lz(() => import('@/modules/tech/TechPages'), 'IntegrationsPage')
 const MarketplacePage = lz(() => import('@/modules/marketplace/MarketplacePage'), 'MarketplacePage')
 const ListingPage = lz(() => import('@/modules/marketplace/ListingPage'), 'ListingPage')
@@ -144,6 +145,7 @@ export const router = createBrowserRouter([
           { path: 'relatorios', element: m('reports', <ReportsPage />) },
           { path: 'satelite', element: <S><SatellitePage /></S> },
           { path: 'agroia', element: <S><AgroIAPage /></S> },
+          { path: 'importar', element: <S><ImportPage /></S> },
           { path: 'integracoes', element: <S><IntegrationsPage /></S> },
           { path: 'marketplace', element: m('marketplace', <MarketplacePage />) },
           { path: 'marketplace/anuncio/:id', element: m('marketplace', <ListingPage />) },

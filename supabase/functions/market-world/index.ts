@@ -43,9 +43,10 @@ async function run(admin: SupabaseClient) {
           const u = await fetchJson<{ data: { year: string | number; monthNumber: string | number } }>(`${COMEX}/dates/updated`)
           last = { year: Number(u.data.year), month: Number(u.data.monthNumber) }
         }
+        // o Comex Stat aplica os meses do período a todos os anos: pedir até dezembro para não cortar os anos completos
         const byMonth = b === 'mes'
         const res = await fetchJson<{ data: { list: ComexRow[] } }>(COMEX, { method: 'POST', body: JSON.stringify({
-          flow: a === 'exportacao' ? 'export' : 'import', monthDetail: byMonth, period: { from: `${last.year - 3}-01`, to: `${last.year}-${String(last.month).padStart(2, '0')}` },
+          flow: a === 'exportacao' ? 'export' : 'import', monthDetail: byMonth, period: { from: `${last.year - 3}-01`, to: `${last.year}-12` },
           filters: [{ filter: 'heading', values: [c.heading] }], details: byMonth ? [] : ['country'], metrics: ['metricFOB', 'metricKG'] }) }, 40_000)
         const data = parseComex(res.data.list, c.slug, a as 'exportacao' | 'importacao', last, 'https://comexstat.mdic.gov.br')
         if (data.length) { const { error } = await admin.from('trade_flows').upsert(data.map((d) => ({ ...d, fetched_at: new Date().toISOString() }))); if (error) throw error }
