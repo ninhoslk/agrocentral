@@ -14,7 +14,7 @@ import { DataTable, type Column } from '@/components/tables/DataTable'
 import { DemoBadge, EmptyState } from '@/components/feedback/states'
 import { ResourceFormDialog, type FieldDef } from '@/components/forms/ResourceForm'
 import { useLookups, toOptions } from '@/hooks/useLookups'
-import { formatDate, formatNumber } from '@/lib/format'
+import { formatDate, formatNumber, toISODate } from '@/lib/format'
 import { toUserMessage } from '@/lib/errors'
 import type { Tables } from '@/types/database'
 
@@ -54,7 +54,7 @@ export function DocumentsPage() {
       if (typeFilter) qb = qb.eq('doc_type', typeFilter)
       if (preset.field_id) qb = qb.eq('field_id', preset.field_id)
       if (preset.equipment_id) qb = qb.eq('equipment_id', preset.equipment_id)
-      if (expFilter === '30') { const d = new Date(); d.setDate(d.getDate() + 30); qb = qb.not('expires_at', 'is', null).lte('expires_at', d.toISOString().slice(0, 10)) }
+      if (expFilter === '30') { const d = new Date(); d.setDate(d.getDate() + 30); qb = qb.not('expires_at', 'is', null).lte('expires_at', toISODate(d)) }
       return unwrap(qb) as unknown as Promise<Doc[]>
     },
   })
@@ -100,7 +100,7 @@ export function DocumentsPage() {
     if (fileRef.current) fileRef.current.value = ''
   }
 
-  const today = new Date().toISOString().slice(0, 10)
+  const today = toISODate()
   const cols: Column<Doc>[] = [
     { key: 'name', header: 'Documento', primary: true, sortable: true, value: (r) => r.name, cell: (r) => <span className="flex items-center gap-2 font-medium"><FileText className="h-4 w-4 shrink-0 text-muted" />{r.name}<DemoBadge show={r.is_demo} /></span> },
     { key: 'type', header: 'Tipo', sortable: true, value: (r) => DOC_TYPES.find((t) => t.value === r.doc_type)?.label, cell: (r) => <Badge>{DOC_TYPES.find((t) => t.value === r.doc_type)?.label}</Badge> },

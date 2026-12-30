@@ -11,7 +11,7 @@ import { Badge, Button, Card, CardHeader, Tabs } from '@/components/ui/primitive
 import { DataTable, type Column } from '@/components/tables/DataTable'
 import { DemoBadge, EmptyState } from '@/components/feedback/states'
 import { ResourceFormDialog, type FieldDef } from '@/components/forms/ResourceForm'
-import { formatArea, formatBRL, formatDate, formatNumber } from '@/lib/format'
+import { formatArea, formatBRL, formatDate, formatNumber, toISODate } from '@/lib/format'
 import { useLookups } from '@/hooks/useLookups'
 import { SEASON_STATUS } from './config'
 import { ContractsView } from './ContractsView'
@@ -79,7 +79,7 @@ export function SeasonsPage() {
       )}
       <ResourceFormDialog open={open} onOpenChange={setOpen} title="Nova safra"
         fields={seasonFormFields(farms, crops.data ?? [], employees.data ?? [])}
-        defaults={{ status: 'planejada', farm_id: farmId ?? farms[0]?.id, start_date: new Date().toISOString().slice(0, 10) }}
+        defaults={{ status: 'planejada', farm_id: farmId ?? farms[0]?.id, start_date: toISODate() }}
         onSubmit={(v) => create.mutateAsync(v)}
         refine={(v) => (v.end_date && v.start_date && v.end_date < v.start_date ? 'O fim não pode ser anterior ao início' : null)} />
     </>

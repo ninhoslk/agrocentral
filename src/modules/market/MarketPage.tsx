@@ -14,7 +14,7 @@ import { DataTable, type Column } from '@/components/tables/DataTable'
 import { DataStateBadge, EmptyState, SourceLine } from '@/components/feedback/states'
 import { ResourceFormDialog, type FieldDef } from '@/components/forms/ResourceForm'
 import { cn } from '@/lib/cn'
-import { formatDate, formatDateTime, formatNumber, formatPct } from '@/lib/format'
+import { formatDate, formatDateTime, formatNumber, formatPct, toISODate } from '@/lib/format'
 import { toUserMessage } from '@/lib/errors'
 import { quoteState, syncOfficialQuotes, variation, type Quote } from '@/services/providers/market'
 
@@ -209,7 +209,7 @@ export function MarketPage() {
 
       </>}
       <ResourceFormDialog open={manualOpen} onOpenChange={setManualOpen} title="Lançar cotação" description="Informe sempre a fonte e a praça. Cotações manuais ficam visíveis apenas para sua organização."
-        fields={manualFields} defaults={{ status: 'manual', observed_date: new Date().toISOString().slice(0, 10), instrument_id: 'SOJA', unit: 'BRL/sc 60 kg' }}
+        fields={manualFields} defaults={{ status: 'manual', observed_date: toISODate(), instrument_id: 'SOJA', unit: 'BRL/sc 60 kg' }}
         onSubmit={(v) => { const { observed_date, ...rest } = v; return addManual.mutateAsync({ ...rest, observed_date }) }} />
       <ResourceFormDialog open={!!alertOpen} onOpenChange={(o) => !o && setAlertOpen(null)} title={`Alerta de preço — ${instruments.data?.find((i) => i.id === alertOpen)?.name ?? ''}`} size="md"
         fields={[
