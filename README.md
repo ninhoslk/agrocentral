@@ -4,6 +4,8 @@ Plataforma de gestão rural, clima, mercado e marketplace — *Sua fazenda, seus
 
 Primeira versão construída a partir do documento **"Estrutura Base do Site e Plano de Implementação"** (com o Documento Mestre como referência), por etapas: fundação → fazenda → operação → financeiro → clima/mercado → marketplace → relatórios/PWA.
 
+> **Compras, fiscal, bancos, contratos, mercado mundial e importação do Aegro**: tabelas, integrações, limites e como desfazer estão em [docs/EXPANSAO.md](docs/EXPANSAO.md).
+
 ## Stack
 
 | Camada | Tecnologia |
@@ -67,7 +69,11 @@ e2e/            testes Playwright (desktop e iPhone)
 | Geocodificação | Nominatim/OSM | Ativo (1 req/s, cache) |
 | Avisos oficiais | INMET | Link para o portal oficial |
 | Cotações agrícolas | CEPEA/CONAB | Não integrado (licença) — lançamento manual ou demonstrativo rotulado |
-| Satélite/NDVI | Copernicus | Fase 8 |
+| Oferta e demanda mundial | USDA (PSD) | Ativo, com data e tipo do dado (histórico, estimado, projetado) |
+| Exportação e importação | Comex Stat (MDIC) | Ativo |
+| Bancos (Open Finance) | Pluggy | Pronto, desligado até haver credenciais |
+| Migração | API do Aegro | Pronto; usa a chave de cada fazenda, sem guardar |
+| Satélite/NDVI | Copernicus | Não ligado (depende de conta) |
 
 ## Orçamento rural (MICRO · MACRO · RESUMO)
 
