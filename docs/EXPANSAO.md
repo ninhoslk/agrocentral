@@ -15,7 +15,7 @@ O que entrou, o que mudou no banco, como desfazer e o que ainda depende de terce
 | Oferta mundial, exportações | `/mercado` | `src/modules/market`, `supabase/functions/market-world` |
 | 14 relatórios com filtros, PDF e Excel | `/relatorios` | `src/modules/reports` |
 | Importação do Aegro e de planilhas | `/importar` | `src/modules/imports`, `supabase/functions/aegro-import` |
-| IA com dados da operação | `/ia` | `supabase/functions/ai-finance` |
+| IA com dados da operação | `/agroia` | `supabase/functions/ai-finance` |
 
 ## Banco de dados
 
